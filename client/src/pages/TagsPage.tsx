@@ -1,34 +1,49 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { HugeiconsIcon } from '@hugeicons/react';
+import {
+  PlusSignIcon,
+  Search01Icon,
+  Cancel01Icon,
+  Edit02Icon,
+  Delete02Icon,
+  Tag01Icon,
+  StarIcon,
+} from '@hugeicons/core-free-icons';
 import { useTags } from '../hooks/useTags';
+import { useBitPalette, useTheme } from '../context/ThemeContext';
 import type { Tag, CreateTagPayload, UpdateTagPayload } from '../types/tag';
+import BitDialog from '../components/ui/BitDialog';
+import BlurText from '../components/bits/BlurText';
+import ShinyText from '../components/bits/ShinyText';
+import SpotlightCard from '../components/bits/SpotlightCard';
+import SpecularButton from '../components/bits/SpecularButton';
+import SquishSwitch from '../components/bits/SquishSwitch';
+import HoldButton from '../components/bits/HoldButton';
+import CountUp from '../components/bits/CountUp';
 
-// ─── Preset colour swatches ────────────────────────────────────────────────
 const PRESET_COLORS = [
-  '#6366f1', // indigo
-  '#3b82f6', // blue
-  '#06b6d4', // cyan
-  '#10b981', // emerald
-  '#f59e0b', // amber
-  '#ef4444', // red
-  '#ec4899', // pink
-  '#8b5cf6', // violet
+  '#818cf8',
+  '#4f8dff',
+  '#38bdf8',
+  '#2dd4a0',
+  '#ffb347',
+  '#f43f5e',
+  '#ff5fa8',
+  '#9b7bff',
 ];
 
-// ─── Helpers ───────────────────────────────────────────────────────────────
 const isValidHex = (v: string) => /^#[0-9a-fA-F]{6}$/.test(v);
 
-// ─── Create Tag Modal ──────────────────────────────────────────────────────
 interface CreateTagModalProps {
   existingNames: string[];
   onClose: () => void;
   onCreate: (payload: CreateTagPayload) => Promise<Tag>;
 }
 
-const CreateTagModal = ({
-  existingNames,
-  onClose,
-  onCreate,
-}: CreateTagModalProps) => {
+const CreateTagModal = ({ existingNames, onClose, onCreate }: CreateTagModalProps) => {
+  const titleId = useId();
+  const { isDark } = useTheme();
+  const palette = useBitPalette();
   const [name, setName] = useState('');
   const [color, setColor] = useState(PRESET_COLORS[0]);
   const [customColor, setCustomColor] = useState('');
@@ -37,8 +52,7 @@ const CreateTagModal = ({
   const [submitting, setSubmitting] = useState(false);
   const [nameError, setNameError] = useState('');
 
-  const activeColor =
-    customColor && isValidHex(customColor) ? customColor : color;
+  const activeColor = customColor && isValidHex(customColor) ? customColor : color;
 
   const handleNameChange = (v: string) => {
     setName(v);
@@ -70,166 +84,132 @@ const CreateTagModal = ({
   };
 
   return (
-    <div
-      className='fixed inset-0 bg-slate-800/20 dark:bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4'
-      onClick={onClose}
-    >
-      <div
-        className='bg-white dark:bg-[#0a0a0a] dark:border dark:border-neutral-800 rounded-2xl shadow-2xl shadow-slate-200 dark:shadow-none w-full max-w-md'
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className='flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-neutral-800'>
-          <h2 className='font-bold text-slate-800 dark:text-slate-100 text-lg'>
-            New Tag
-          </h2>
-          <button
-            onClick={onClose}
-            className='p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-neutral-800 rounded-lg transition-colors'
-          >
-            <svg
-              width='18'
-              height='18'
-              viewBox='0 0 24 24'
-              fill='none'
-              stroke='currentColor'
-              strokeWidth='2'
-              strokeLinecap='round'
-              strokeLinejoin='round'
-            >
-              <line x1='18' y1='6' x2='6' y2='18' />
-              <line x1='6' y1='6' x2='18' y2='18' />
-            </svg>
-          </button>
-        </div>
+    <BitDialog open={true} onClose={onClose} ariaLabelledBy={titleId} maxWidthClass="max-w-md">
+      <div className="flex items-center justify-between border-b border-[var(--line)] px-6 py-4">
+        <h1 id={titleId} className="text-lg font-semibold text-[var(--ink)]">
+          New Tag
+        </h1>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close new tag dialog"
+          className="grid h-8 w-8 place-items-center rounded-full border border-[var(--line)] bg-[var(--panel-elevated)] text-[var(--ink-3)] hover:text-[var(--ink)]"
+        >
+          <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={2} />
+        </button>
+      </div>
 
-        <form onSubmit={handleSubmit} className='p-6 flex flex-col gap-5'>
-          {/* Name */}
-          <div>
-            <label className='block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5'>
-              Tag name *
-            </label>
-            <div className='flex items-center gap-2'>
-              <span
-                className='w-3 h-3 rounded-full shrink-0 ring-1 ring-slate-200 dark:ring-neutral-700 transition-colors'
-                style={{ background: activeColor }}
-              />
-              <input
-                id='new-tag-name'
-                type='text'
-                value={name}
-                onChange={(e) => handleNameChange(e.target.value)}
-                maxLength={30}
-                placeholder='e.g. work, urgent, personal'
-                className='flex-1 px-3 py-2 rounded-lg border border-slate-200 dark:border-neutral-700 dark:bg-black text-sm text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-50 dark:focus:ring-blue-900/30 transition-colors'
-                autoFocus
-              />
-            </div>
-            {nameError && (
-              <p className='mt-1 text-xs text-red-600'>{nameError}</p>
-            )}
-          </div>
-
-          {/* Color */}
-          <div>
-            <label className='block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2'>
-              Colour
-            </label>
-            <div className='flex items-center gap-2 flex-wrap'>
-              {PRESET_COLORS.map((c) => (
-                <button
-                  key={c}
-                  type='button'
-                  onClick={() => {
-                    setColor(c);
-                    setCustomColor('');
-                  }}
-                  className={`w-7 h-7 rounded-full transition-transform hover:scale-110 ring-offset-2 ${color === c && !customColor ? 'ring-2 ring-slate-400 scale-110' : ''}`}
-                  style={{ background: c }}
-                  title={c}
-                />
-              ))}
-              <input
-                type='text'
-                value={customColor}
-                onChange={(e) => setCustomColor(e.target.value)}
-                placeholder='#3b82f6'
-                maxLength={7}
-                className={`w-24 px-2 py-1 text-xs rounded-lg border outline-none transition-colors ${
-                  customColor && !isValidHex(customColor)
-                    ? 'border-red-300 focus:ring-red-100'
-                    : 'border-slate-200 focus:border-blue-400 focus:ring-2 focus:ring-blue-50'
-                }`}
-              />
-            </div>
-          </div>
-
-          {/* Description */}
-          <div>
-            <label className='block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5'>
-              Description{' '}
-              <span className='font-normal normal-case'>(optional)</span>
-            </label>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-5 p-6">
+        <div>
+          <label htmlFor="new-tag-name" className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-3)]">
+            Tag name *
+          </label>
+          <div className="flex items-center gap-2.5">
+            <span className="h-3.5 w-3.5 shrink-0 rounded-full ring-2 ring-white/10" style={{ background: activeColor }} />
             <input
-              type='text'
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              maxLength={100}
-              placeholder='Short description…'
-              className='w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-neutral-700 dark:bg-black text-sm text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-50 dark:focus:ring-blue-900/30 transition-colors'
+              id="new-tag-name"
+              type="text"
+              value={name}
+              onChange={(e) => handleNameChange(e.target.value)}
+              maxLength={30}
+              placeholder="e.g. work, urgent, personal"
+              className="flex-1 rounded-xl border border-[var(--line)] bg-[var(--panel-elevated)] px-3 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--ink-3)] outline-none focus:border-indigo-400"
+              autoFocus
             />
           </div>
+          {nameError && <p className="mt-1.5 text-xs text-rose-400">{nameError}</p>}
+        </div>
 
-          {/* Default toggle */}
-          <label className='flex items-center gap-3 cursor-pointer select-none'>
-            <button
-              type='button'
-              role='switch'
-              aria-checked={isDefault}
-              onClick={() => setIsDefault(!isDefault)}
-              className={`relative w-10 h-6 rounded-full transition-colors ${isDefault ? 'bg-indigo-500' : 'bg-slate-200 dark:bg-neutral-800'}`}
-            >
-              <span
-                className={`absolute top-1 left-1 w-4 h-4 bg-white dark:bg-neutral-300 rounded-full shadow transition-transform ${isDefault ? 'translate-x-4' : 'translate-x-0'}`}
+        <div>
+          <span className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-3)]">
+            Color
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {PRESET_COLORS.map((c) => (
+              <button
+                key={c}
+                type="button"
+                aria-label={`Color ${c}`}
+                onClick={() => {
+                  setColor(c);
+                  setCustomColor('');
+                }}
+                className={`h-7 w-7 rounded-full border-2 transition-transform ${
+                  color === c && !customColor ? 'scale-110 border-white ring-2 ring-indigo-400' : 'border-transparent hover:scale-105'
+                }`}
+                style={{ background: c }}
               />
-            </button>
-            <span className='text-sm font-medium text-slate-700 dark:text-slate-300'>
-              Set as default
-            </span>
-            <span className='text-xs text-slate-400 dark:text-slate-500'>
-              — auto-applied to new tasks
-            </span>
-          </label>
-
-          {/* Actions */}
-          <div className='flex gap-3 pt-1'>
-            <button
-              type='button'
-              onClick={onClose}
-              className='flex-1 px-4 py-2 rounded-lg border border-slate-200 dark:border-neutral-700 text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-neutral-800 transition-colors'
-            >
-              Cancel
-            </button>
-            <button
-              type='submit'
-              disabled={
-                !name.trim() ||
-                !!nameError ||
-                submitting ||
-                (!!customColor && !isValidHex(customColor))
-              }
-              className='flex-1 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-medium transition-colors'
-            >
-              {submitting ? 'Creating…' : 'Create Tag'}
-            </button>
+            ))}
+            <input
+              type="text"
+              value={customColor}
+              onChange={(e) => setCustomColor(e.target.value)}
+              placeholder="#hex"
+              maxLength={7}
+              className="w-20 rounded-xl border border-[var(--line)] bg-[var(--panel-elevated)] px-2.5 py-1.5 font-mono text-xs text-[var(--ink)] outline-none focus:border-indigo-400"
+            />
           </div>
-        </form>
-      </div>
-    </div>
+        </div>
+
+        <div>
+          <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-3)]">
+            Description (optional)
+          </label>
+          <input
+            type="text"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            maxLength={100}
+            placeholder="Short description…"
+            className="w-full rounded-xl border border-[var(--line)] bg-[var(--panel-elevated)] px-3 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--ink-3)] outline-none focus:border-indigo-400"
+          />
+        </div>
+
+        <div className="flex items-center justify-between rounded-2xl border border-[var(--line)] bg-[var(--panel-elevated)] px-4 py-3">
+          <div>
+            <p className="text-sm font-medium text-[var(--ink)]">Default tag</p>
+            <p className="text-xs text-[var(--ink-3)]">Auto-applied to new tasks</p>
+          </div>
+          <SquishSwitch
+            checked={isDefault}
+            onChange={setIsDefault}
+            width={48}
+            height={26}
+            trackColor={isDark ? '#272a3a' : '#cbd5e1'}
+            trackOnColor="#818cf8"
+            thumbColor="#ffffff"
+            thumbOnColor="#ffffff"
+            ariaLabel="Set as default tag"
+          />
+        </div>
+
+        <div className="flex gap-3 pt-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex-1 rounded-xl border border-[var(--line)] bg-[var(--panel-elevated)] py-2.5 text-sm font-medium text-[var(--ink-2)] transition hover:text-[var(--ink)]"
+          >
+            Cancel
+          </button>
+          <SpecularButton
+            type="submit"
+            size="sm"
+            radius={12}
+            tint="#818cf8"
+            tintOpacity={0.28}
+            textColor={palette.ink}
+            lineColor="#a5b4fc"
+            disabled={!name.trim() || !!nameError || submitting || (!!customColor && !isValidHex(customColor))}
+            className="flex-1 font-semibold"
+          >
+            {submitting ? 'Creating…' : 'Create Tag'}
+          </SpecularButton>
+        </div>
+      </form>
+    </BitDialog>
   );
 };
 
-// ─── Inline Edit Row ────────────────────────────────────────────────────────
 interface TagRowProps {
   tag: Tag;
   onUpdate: (id: string, payload: UpdateTagPayload) => Promise<void>;
@@ -237,19 +217,18 @@ interface TagRowProps {
 }
 
 const TagRow = ({ tag, onUpdate, onDelete }: TagRowProps) => {
+  const { isDark } = useTheme();
+  const palette = useBitPalette();
   const [editing, setEditing] = useState(false);
-  const [confirming, setConfirming] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  // Edit state
   const [name, setName] = useState(tag.name);
   const [color, setColor] = useState(tag.color);
   const [customColor, setCustomColor] = useState('');
   const [description, setDescription] = useState(tag.description ?? '');
   const [isDefault, setIsDefault] = useState(tag.isDefault);
 
-  const activeColor =
-    customColor && isValidHex(customColor) ? customColor : color;
+  const activeColor = customColor && isValidHex(customColor) ? customColor : color;
 
   const resetEdit = () => {
     setName(tag.name);
@@ -276,243 +255,155 @@ const TagRow = ({ tag, onUpdate, onDelete }: TagRowProps) => {
     }
   };
 
-  const handleDelete = async () => {
-    await onDelete(tag._id);
-  };
-
   return (
-    <div className='bg-white dark:bg-black border border-slate-200 dark:border-neutral-800 rounded-xl overflow-hidden transition-shadow hover:shadow-sm'>
-      {/* Main row */}
-      <div className='flex items-center gap-4 px-4 py-3.5'>
-        {/* Color dot */}
-        <span
-          className='w-3 h-3 rounded-full shrink-0 ring-1 ring-slate-200 dark:ring-neutral-700'
-          style={{ background: tag.color }}
-        />
+    <SpotlightCard
+      theme={palette.theme}
+      spotlightColor={`color-mix(in oklab, ${tag.color} 22%, transparent)`}
+      intensity={0.7}
+      className="!rounded-2xl !p-4"
+    >
+      <div className="flex items-center gap-4">
+        <span className="h-3.5 w-3.5 shrink-0 rounded-full ring-2 ring-white/10" style={{ backgroundColor: tag.color }} />
 
-        {/* Name + description */}
-        <div className='flex-1 min-w-0'>
-          <div className='flex items-center gap-2 flex-wrap'>
-            <span className='font-semibold text-slate-800 dark:text-slate-100 text-sm'>
-              {tag.name}
-            </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-semibold text-[var(--ink)]">#{tag.name}</span>
             {tag.isDefault && (
-              <span className='inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 text-[10px] font-semibold'>
-                <svg
-                  width='9'
-                  height='9'
-                  viewBox='0 0 12 12'
-                  fill='currentColor'
-                >
-                  <path d='M6 1l1.545 3.13L11 4.635l-2.5 2.435.59 3.44L6 8.93l-3.09 1.58.59-3.44L1 4.635l3.455-.505z' />
-                </svg>
+              <span className="inline-flex items-center gap-1 rounded-full bg-indigo-500/15 px-2 py-0.5 text-[10px] font-semibold text-indigo-400">
+                <HugeiconsIcon icon={StarIcon} size={10} strokeWidth={2.4} />
                 default
               </span>
             )}
           </div>
-          {tag.description && (
-            <p className='text-xs text-slate-400 dark:text-slate-500 mt-0.5 truncate'>
-              {tag.description}
-            </p>
-          )}
+          {tag.description && <p className="mt-0.5 truncate text-xs text-[var(--ink-3)]">{tag.description}</p>}
         </div>
 
-        {/* Task count badge */}
-        <div className='text-right shrink-0'>
-          <span className='text-xs font-medium text-slate-500 dark:text-slate-400'>
-            {tag.taskCount ?? 0}
-          </span>
-          <span className='text-xs text-slate-400 dark:text-slate-500'>
-            {' '}
-            tasks
-          </span>
+        <div className="tnum shrink-0 text-right font-mono text-xs text-[var(--ink-3)]">
+          <span className="font-semibold text-[var(--ink-2)]">
+            <CountUp to={tag.taskCount ?? 0} duration={0.7} />
+          </span>{' '}
+          tasks
         </div>
 
-        {/* Actions */}
-        <div className='flex items-center gap-1 shrink-0'>
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
-            onClick={() => {
-              setEditing(!editing);
-              setConfirming(false);
-            }}
-            className={`p-1.5 rounded-lg text-xs font-medium transition-colors ${editing ? 'bg-slate-100 dark:bg-neutral-800 text-slate-700 dark:text-slate-300' : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-neutral-800 dark:hover:text-slate-300'}`}
-            title='Edit'
+            type="button"
+            onClick={() => setEditing((v) => !v)}
+            aria-label={`Edit tag ${tag.name}`}
+            className={`rounded-xl p-2 transition ${
+              editing ? 'bg-white/10 text-[var(--ink)]' : 'text-[var(--ink-3)] hover:bg-white/5 hover:text-[var(--ink)]'
+            }`}
           >
-            <svg
-              width='14'
-              height='14'
-              viewBox='0 0 24 24'
-              fill='none'
-              stroke='currentColor'
-              strokeWidth='2'
-              strokeLinecap='round'
-              strokeLinejoin='round'
-            >
-              <path d='M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7' />
-              <path d='M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z' />
-            </svg>
+            <HugeiconsIcon icon={Edit02Icon} size={15} strokeWidth={2} />
           </button>
-          <button
-            onClick={() => {
-              setConfirming(true);
-              setEditing(false);
-            }}
-            className='p-1.5 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400 transition-colors'
-            title='Delete'
+
+          <HoldButton
+            size="sm"
+            radius={12}
+            holdTime={850}
+            backgroundColor={isDark ? 'rgba(244, 63, 94, 0.14)' : 'rgba(244, 63, 94, 0.1)'}
+            fillColor="#f43f5e"
+            textColor="#fb7185"
+            fillTextColor="#ffffff"
+            icon={<HugeiconsIcon icon={Delete02Icon} size={13} strokeWidth={2} />}
+            doneLabel="Deleted"
+            onHold={() => void onDelete(tag._id)}
+            className="!h-8 !px-2.5 !text-[11px]"
           >
-            <svg
-              width='14'
-              height='14'
-              viewBox='0 0 24 24'
-              fill='none'
-              stroke='currentColor'
-              strokeWidth='2'
-              strokeLinecap='round'
-              strokeLinejoin='round'
-            >
-              <polyline points='3 6 5 6 21 6' />
-              <path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2' />
-            </svg>
-          </button>
+            Hold
+          </HoldButton>
         </div>
       </div>
 
-      {/* Delete confirmation panel */}
-      {confirming && (
-        <div className='px-4 py-3 bg-red-50 dark:bg-red-900/10 border-t border-red-100 dark:border-red-900/20 flex items-center gap-3'>
-          <svg
-            width='15'
-            height='15'
-            viewBox='0 0 24 24'
-            fill='none'
-            stroke='currentColor'
-            strokeWidth='2'
-            className='text-red-500 shrink-0'
-          >
-            <circle cx='12' cy='12' r='10' />
-            <line x1='12' y1='8' x2='12' y2='12' />
-            <line x1='12' y1='16' x2='12.01' y2='16' />
-          </svg>
-          <p className='text-xs text-red-700 dark:text-red-400 flex-1'>
-            This will remove <strong>"{tag.name}"</strong> from all{' '}
-            {tag.taskCount ?? 0} task(s). Are you sure?
-          </p>
-          <button
-            onClick={() => setConfirming(false)}
-            className='text-xs px-2.5 py-1.5 rounded-lg border border-red-200 dark:border-red-900/50 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/30 transition-colors'
-          >
-            Cancel
-          </button>
-          <button
-            onClick={handleDelete}
-            className='text-xs px-2.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white transition-colors'
-          >
-            Confirm Delete
-          </button>
-        </div>
-      )}
-
-      {/* Inline edit panel */}
       {editing && (
-        <div className='px-4 pt-1 pb-4 border-t border-slate-100 dark:border-neutral-800 flex flex-col gap-4 bg-slate-50/50 dark:bg-neutral-900/50'>
-          {/* Name */}
-          <div className='flex items-center gap-2 mt-3'>
-            <span
-              className='w-3 h-3 rounded-full shrink-0 ring-1 ring-slate-200 dark:ring-neutral-700'
-              style={{ background: activeColor }}
-            />
+        <div className="mt-4 flex flex-col gap-4 border-t border-[var(--line)] pt-4">
+          <div className="flex items-center gap-2.5">
+            <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: activeColor }} />
             <input
-              type='text'
+              type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
               maxLength={30}
-              className='flex-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-neutral-700 text-sm text-slate-800 dark:text-slate-100 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-50 dark:focus:ring-blue-900/30 transition-colors bg-white dark:bg-black'
+              className="flex-1 rounded-xl border border-[var(--line)] bg-[var(--panel-elevated)] px-3 py-1.5 text-sm text-[var(--ink)] outline-none focus:border-indigo-400"
             />
           </div>
 
-          {/* Color swatches */}
-          <div className='flex items-center gap-2 flex-wrap'>
+          <div className="flex flex-wrap items-center gap-2">
             {PRESET_COLORS.map((c) => (
               <button
                 key={c}
-                type='button'
+                type="button"
                 onClick={() => {
                   setColor(c);
                   setCustomColor('');
                 }}
-                className={`w-6 h-6 rounded-full transition-transform hover:scale-110 ring-offset-1 ${color === c && !customColor ? 'ring-2 ring-slate-400 scale-110' : ''}`}
+                className={`h-6 w-6 rounded-full border-2 transition-transform ${
+                  color === c && !customColor ? 'scale-110 border-white ring-2 ring-indigo-400' : 'border-transparent hover:scale-105'
+                }`}
                 style={{ background: c }}
               />
             ))}
             <input
-              type='text'
+              type="text"
               value={customColor}
               onChange={(e) => setCustomColor(e.target.value)}
-              placeholder='#hex'
+              placeholder="#hex"
               maxLength={7}
-              className='w-20 px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-neutral-700 bg-white dark:bg-black outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-50 dark:focus:ring-blue-900/30'
+              className="w-20 rounded-xl border border-[var(--line)] bg-[var(--panel-elevated)] px-2.5 py-1 font-mono text-xs text-[var(--ink)] outline-none"
             />
           </div>
 
-          {/* Description */}
           <input
-            type='text'
+            type="text"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             maxLength={100}
-            placeholder='Description (optional)'
-            className='px-3 py-1.5 rounded-lg border border-slate-200 dark:border-neutral-700 text-sm text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-50 dark:focus:ring-blue-900/30 bg-white dark:bg-black transition-colors'
+            placeholder="Description (optional)"
+            className="rounded-xl border border-[var(--line)] bg-[var(--panel-elevated)] px-3 py-1.5 text-sm text-[var(--ink)] placeholder:text-[var(--ink-3)] outline-none focus:border-indigo-400"
           />
 
-          {/* Default toggle */}
-          <label className='flex items-center gap-2.5 cursor-pointer select-none'>
-            <button
-              type='button'
-              role='switch'
-              aria-checked={isDefault}
-              onClick={() => setIsDefault(!isDefault)}
-              className={`relative w-9 h-5 rounded-full transition-colors ${isDefault ? 'bg-indigo-500' : 'bg-slate-200 dark:bg-neutral-700'}`}
-            >
-              <span
-                className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white dark:bg-neutral-300 rounded-full shadow transition-transform ${isDefault ? 'translate-x-4' : ''}`}
-              />
-            </button>
-            <span className='text-xs text-slate-600 dark:text-slate-400 font-medium'>
-              Default tag
-            </span>
-          </label>
+          <div className="flex items-center justify-between gap-4">
+            <SquishSwitch
+              checked={isDefault}
+              onChange={setIsDefault}
+              label="Default tag"
+              width={44}
+              height={24}
+              trackColor={isDark ? '#272a3a' : '#cbd5e1'}
+              trackOnColor="#818cf8"
+              thumbColor="#ffffff"
+              thumbOnColor="#ffffff"
+            />
 
-          {/* Save / Cancel */}
-          <div className='flex gap-2'>
-            <button
-              onClick={resetEdit}
-              className='flex-1 px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-neutral-700 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-neutral-800 transition-colors'
-            >
-              Cancel
-            </button>
-            <button
-              onClick={handleSave}
-              disabled={
-                saving ||
-                !name.trim() ||
-                (!!customColor && !isValidHex(customColor))
-              }
-              className='flex-1 px-3 py-1.5 text-xs rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white transition-colors'
-            >
-              {saving ? 'Saving…' : 'Save Changes'}
-            </button>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={resetEdit}
+                className="rounded-xl border border-[var(--line)] px-3 py-1.5 text-xs font-medium text-[var(--ink-2)] hover:text-[var(--ink)]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSave}
+                disabled={saving || !name.trim() || (!!customColor && !isValidHex(customColor))}
+                className="rounded-xl bg-indigo-500 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-40"
+              >
+                {saving ? 'Saving…' : 'Save'}
+              </button>
+            </div>
           </div>
         </div>
       )}
-    </div>
+    </SpotlightCard>
   );
 };
 
-// ─── Tags Page ──────────────────────────────────────────────────────────────
 const TagsPage = () => {
   const { tags, loading, error, createTag, updateTag, deleteTag } = useTags();
   const [showModal, setShowModal] = useState(false);
   const [search, setSearch] = useState('');
+  const palette = useBitPalette();
 
   const filtered = tags.filter(
     (t) =>
@@ -523,177 +414,99 @@ const TagsPage = () => {
   const existingNames = tags.map((t) => t.name);
 
   return (
-    <div className='animate-in fade-in slide-in-from-bottom-4 duration-500'>
-      {/* Page header */}
-      <header className='mb-6 lg:mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4'>
+    <div>
+      <header className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <h2 className='text-2xl sm:text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight'>
-            Tags
-          </h2>
-          <p className='text-sm text-slate-500 dark:text-slate-400 mt-1'>
-            <span className='font-medium text-slate-700 dark:text-slate-300'>
-              {tags.length}
-            </span>{' '}
-            {tags.length === 1 ? 'tag' : 'tags'} ·{' '}
-            <span className='font-medium text-slate-700 dark:text-slate-300'>
-              {tags.filter((t) => t.isDefault).length}
-            </span>{' '}
-            default
-          </p>
+          <BlurText
+            text="Tags"
+            animateBy="words"
+            direction="top"
+            delay={70}
+            className="text-4xl font-semibold tracking-tight text-[var(--ink)] sm:text-5xl"
+          />
+          <div className="mt-3 flex items-center gap-3">
+            <span className="live-dot text-[var(--down)]" aria-hidden="true" />
+            <ShinyText
+              text={`${tags.length} tag${tags.length === 1 ? '' : 's'} · ${tags.filter((t) => t.isDefault).length} default`}
+              speed={3}
+              color={palette.muted}
+              shineColor={palette.ink}
+              className="text-base font-medium"
+            />
+          </div>
         </div>
-        <button
-          id='new-tag-btn'
+
+        <SpecularButton
+          id="new-tag-btn"
+          size="sm"
+          radius={14}
+          tint="#818cf8"
+          tintOpacity={0.28}
+          textColor={palette.ink}
+          lineColor="#a5b4fc"
           onClick={() => setShowModal(true)}
-          className='inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-sm font-semibold shadow-sm shadow-indigo-200 transition-all'
+          className="font-semibold"
         >
-          <svg
-            width='16'
-            height='16'
-            viewBox='0 0 24 24'
-            fill='none'
-            stroke='currentColor'
-            strokeWidth='2.5'
-            strokeLinecap='round'
-            strokeLinejoin='round'
-          >
-            <line x1='12' y1='5' x2='12' y2='19' />
-            <line x1='5' y1='12' x2='19' y2='12' />
-          </svg>
+          <HugeiconsIcon icon={PlusSignIcon} size={16} strokeWidth={2.2} />
           New Tag
-        </button>
+        </SpecularButton>
       </header>
 
-      {/* Error */}
       {error && (
-        <div className='mb-6 p-4 bg-red-50 border border-red-200 rounded-xl flex items-start gap-3 text-red-700'>
-          <svg
-            className='shrink-0 mt-0.5'
-            width='18'
-            height='18'
-            viewBox='0 0 24 24'
-            fill='none'
-            stroke='currentColor'
-            strokeWidth='2'
-          >
-            <circle cx='12' cy='12' r='10' />
-            <line x1='12' y1='8' x2='12' y2='12' />
-            <line x1='12' y1='16' x2='12.01' y2='16' />
-          </svg>
-          <div>
-            <p className='font-bold text-sm'>Failed to load tags</p>
-            <p className='text-sm opacity-90 mt-0.5'>{error}</p>
-          </div>
+        <div role="alert" className="mb-6 rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-400">
+          <p className="font-semibold">Failed to load tags</p>
+          <p className="mt-1 opacity-90">{error}</p>
         </div>
       )}
 
-      {/* Search */}
-      <div className='flex items-center gap-2 px-3 py-2.5 bg-white dark:bg-black border border-slate-200 dark:border-neutral-800 rounded-xl mb-5 shadow-sm focus-within:border-indigo-300 dark:focus-within:border-indigo-500/50 focus-within:ring-2 focus-within:ring-indigo-50 dark:focus-within:ring-indigo-900/30 transition-all'>
-        <svg
-          className='text-slate-400 shrink-0'
-          width='16'
-          height='16'
-          viewBox='0 0 16 16'
-          fill='none'
-          stroke='currentColor'
-          strokeWidth='2'
-        >
-          <circle cx='7' cy='7' r='5' />
-          <path d='M11 11l3 3' strokeLinecap='round' />
-        </svg>
-        <input
-          id='tags-search'
-          type='text'
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder='Search tags…'
-          className='flex-1 bg-transparent border-none outline-none text-sm text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500'
-        />
-        {search && (
-          <button
-            onClick={() => setSearch('')}
-            className='text-slate-300 hover:text-slate-500 dark:text-slate-600 dark:hover:text-slate-400 transition-colors'
-          >
-            <svg
-              width='14'
-              height='14'
-              viewBox='0 0 24 24'
-              fill='none'
-              stroke='currentColor'
-              strokeWidth='2'
-              strokeLinecap='round'
-              strokeLinejoin='round'
-            >
-              <line x1='18' y1='6' x2='6' y2='18' />
-              <line x1='6' y1='6' x2='18' y2='18' />
-            </svg>
-          </button>
-        )}
-      </div>
+      <SpotlightCard
+        theme={palette.theme}
+        spotlightColor="rgba(129, 140, 248, 0.16)"
+        intensity={0.6}
+        className="mb-6 !rounded-2xl !p-3"
+      >
+        <search className="flex items-center gap-2.5 rounded-xl border border-[var(--line)] bg-[var(--panel-elevated)] px-3 py-2 focus-within:border-indigo-400">
+          <HugeiconsIcon icon={Search01Icon} size={15} strokeWidth={2} className="shrink-0 text-[var(--ink-3)]" />
+          <input
+            id="tags-search"
+            type="search"
+            aria-label="Search tags"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search tags…"
+            className="w-full border-none bg-transparent text-sm text-[var(--ink)] placeholder:text-[var(--ink-3)] outline-none"
+          />
+        </search>
+      </SpotlightCard>
 
-      {/* Tags list */}
       {loading ? (
-        <div className='flex flex-col gap-3'>
+        <div className="flex flex-col gap-3">
           {[1, 2, 3].map((i) => (
-            <div
-              key={i}
-              className='h-16 bg-slate-100 dark:bg-neutral-800 rounded-xl animate-pulse'
-            />
+            <SpotlightCard key={i} theme={palette.theme} className="!h-16 !rounded-2xl animate-pulse" />
           ))}
         </div>
       ) : filtered.length === 0 ? (
-        <div className='text-center py-20'>
-          <div className='inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-indigo-50 dark:bg-indigo-900/20 text-indigo-400 dark:text-indigo-500 mb-4'>
-            <svg
-              width='28'
-              height='28'
-              viewBox='0 0 24 24'
-              fill='none'
-              stroke='currentColor'
-              strokeWidth='1.5'
-              strokeLinecap='round'
-              strokeLinejoin='round'
-            >
-              <path d='M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z' />
-              <line x1='7' y1='7' x2='7.01' y2='7' />
-            </svg>
+        <SpotlightCard theme={palette.theme} className="flex flex-col items-center justify-center !rounded-3xl !py-16 text-center">
+          <div className="mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-indigo-500/15 text-indigo-400">
+            <HugeiconsIcon icon={Tag01Icon} size={26} strokeWidth={1.8} />
           </div>
-          <h3 className='font-semibold text-slate-700 dark:text-slate-300 mb-1'>
+          <h3 className="text-lg font-semibold text-[var(--ink)]">
             {search ? 'No tags match your search' : 'No tags yet'}
           </h3>
-          <p className='text-sm text-slate-400 dark:text-slate-500'>
-            {search
-              ? 'Try a different search term'
-              : 'Create your first tag to start organising your tasks.'}
+          <p className="mt-1 text-sm text-[var(--ink-3)]">
+            {search ? 'Try another keyword' : 'Create your first tag to organise your tasks.'}
           </p>
-          {!search && (
-            <button
-              onClick={() => setShowModal(true)}
-              className='mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition-colors'
-            >
-              Create first tag
-            </button>
-          )}
-        </div>
+        </SpotlightCard>
       ) : (
-        <div className='flex flex-col gap-3'>
+        <div className="flex flex-col gap-3">
           {filtered.map((tag: Tag) => (
-            <TagRow
-              key={tag._id}
-              tag={tag}
-              onUpdate={updateTag}
-              onDelete={deleteTag}
-            />
+            <TagRow key={tag._id} tag={tag} onUpdate={updateTag} onDelete={deleteTag} />
           ))}
         </div>
       )}
 
-      {/* Create Tag Modal */}
       {showModal && (
-        <CreateTagModal
-          existingNames={existingNames}
-          onClose={() => setShowModal(false)}
-          onCreate={createTag}
-        />
+        <CreateTagModal existingNames={existingNames} onClose={() => setShowModal(false)} onCreate={createTag} />
       )}
     </div>
   );

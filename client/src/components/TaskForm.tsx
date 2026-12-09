@@ -1,30 +1,31 @@
 import { useState, useEffect, useRef, type FormEvent, type KeyboardEvent } from 'react';
-import type {
-  CreateTaskPayload,
-  UpdateTaskPayload,
-  TaskPriority,
-  Task,
-} from '../types/task';
+import { Link } from 'react-router-dom';
+import { format } from 'date-fns';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { AddCircleIcon, Cancel01Icon, ArrowDown01Icon, PlusSignIcon, Tick02Icon } from '@hugeicons/core-free-icons';
+import type { CreateTaskPayload, UpdateTaskPayload, TaskPriority, Task } from '../types/task';
 import type { Tag } from '../types/tag';
+import SpotlightCard from './bits/SpotlightCard';
+import SpecularButton from './bits/SpecularButton';
+import JellyRadio from './bits/JellyRadio';
+import SquishSwitch from './bits/SquishSwitch';
+import ScrubField from './bits/ScrubField';
+import { useBitPalette, useTheme } from '../context/ThemeContext';
 
 interface TaskFormProps {
   onSubmit: (payload: CreateTaskPayload | UpdateTaskPayload) => Promise<void>;
   initialData?: Task;
   onCancel?: () => void;
-  /** Full Tag objects from the DB — used for the dropdown + colour dots */
   availableTags?: Tag[];
-  /** @deprecated pass availableTags instead */
   suggestedTags?: string[];
 }
 
-const TaskForm = ({
-  onSubmit,
-  initialData,
-  onCancel,
-  availableTags = [],
-}: TaskFormProps) => {
+const TaskForm = ({ onSubmit, initialData, onCancel, availableTags = [] }: TaskFormProps) => {
+  const { isDark } = useTheme();
+  const palette = useBitPalette();
   const dropdownRef = useRef<HTMLDivElement>(null);
   const [dropdownOpen, setDropdownOpen] = useState(false);
+
   const loadDraft = () => {
     if (initialData) return null;
     try {
@@ -38,74 +39,79 @@ const TaskForm = ({
   const draft = loadDraft();
 
   const [title, setTitle] = useState(initialData?.title || draft?.title || '');
-  const [description, setDescription] = useState(
-    initialData?.description || draft?.description || '',
-  );
-  const [priority, setPriority] = useState<TaskPriority>(
-    initialData?.priority || draft?.priority || 'medium',
-  );
+  const [description, setDescription] = useState(initialData?.description || draft?.description || '');
+  const [priority, setPriority] = useState<TaskPriority>(initialData?.priority || draft?.priority || 'medium');
   const [dueDate, setDueDate] = useState(
-    initialData?.dueDate
-      ? new Date(initialData.dueDate).toISOString().split('T')[0]
-      : draft?.dueDate || '',
+    initialData?.dueDate ? format(new Date(initialData.dueDate), 'yyyy-MM-dd') : draft?.dueDate || '',
   );
-  // For new tasks: pre-seed with default tags (only on first mount, not from draft)
-  const getInitialTags = (): string[] => {
+
+  const [tagsOverride, setTagsOverride] = useState<string[] | null>(() => {
     if (initialData) return initialData.tags ?? [];
     if (draft?.tags?.length) return draft.tags;
-    // Pre-select all default tags
-    return availableTags.filter((t) => t.isDefault).map((t) => t.name);
-  };
-  const [tags, setTags] = useState<string[]>(getInitialTags);
-  const [estimatedMinutes, setEstimatedMinutes] = useState(
-    initialData?.estimatedMinutes ? String(initialData.estimatedMinutes) : draft?.estimatedMinutes || '',
+    return null;
+  });
+  const tags = tagsOverride ?? availableTags.filter((t) => t.isDefault).map((t) => t.name);
+  const [estimatedMinutes, setEstimatedMinutes] = useState<number>(
+    initialData?.estimatedMinutes ?? (draft?.estimatedMinutes ? Number(draft.estimatedMinutes) : 0),
   );
-
-  // Subtasks State
-  const [subtasks, setSubtasks] = useState<
-    { title: string; isCompleted: boolean }[]
-  >(initialData?.subtasks || draft?.subtasks || []);
+  const [subtasks, setSubtasks] = useState<{ title: string; isCompleted: boolean }[]>(
+    initialData?.subtasks || draft?.subtasks || [],
+  );
   const [subtaskInput, setSubtaskInput] = useState('');
-
-  const [isLongTerm, setIsLongTerm] = useState(
-    initialData?.isLongTerm ?? draft?.isLongTerm ?? false,
-  );
+  const [isLongTerm, setIsLongTerm] = useState(initialData?.isLongTerm ?? draft?.isLongTerm ?? false);
   const [isExpanded, setIsExpanded] = useState(!!initialData || !!draft?.title);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!initialData) {
-      localStorage.setItem('tf-draft', JSON.stringify({
-        title, description, priority, dueDate, tags, estimatedMinutes, subtasks, isLongTerm
-      }));
+      localStorage.setItem(
+        'tf-draft',
+        JSON.stringify({
+          title,
+          description,
+          priority,
+          dueDate,
+          tags: tagsOverride,
+          estimatedMinutes,
+          subtasks,
+          isLongTerm,
+        }),
+      );
     }
-  }, [title, description, priority, dueDate, tags, estimatedMinutes, subtasks, isLongTerm, initialData]);
+  }, [title, description, priority, dueDate, tagsOverride, estimatedMinutes, subtasks, isLongTerm, initialData]);
 
-  // Close dropdown on outside click
   useEffect(() => {
     const handler = (e: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
         setDropdownOpen(false);
       }
     };
+    const keyHandler = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape' && dropdownOpen) {
+        e.preventDefault();
+        setDropdownOpen(false);
+      }
+    };
     document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, []);
+    window.addEventListener('keydown', keyHandler);
+    return () => {
+      document.removeEventListener('mousedown', handler);
+      window.removeEventListener('keydown', keyHandler);
+    };
+  }, [dropdownOpen]);
 
   const toggleTag = (tagName: string) => {
     if (tags.includes(tagName)) {
-      setTags(tags.filter((t) => t !== tagName));
+      setTagsOverride(tags.filter((t) => t !== tagName));
     } else if (tags.length < 5) {
-      setTags([...tags, tagName]);
+      setTagsOverride([...tags, tagName]);
     }
   };
 
   const removeTag = (tagName: string) => {
-    setTags(tags.filter((t) => t !== tagName));
+    setTagsOverride(tags.filter((t) => t !== tagName));
   };
-
-
 
   const addSubtask = () => {
     const stTitle = subtaskInput.trim();
@@ -115,9 +121,7 @@ const TaskForm = ({
     }
   };
 
-  const removeSubtask = (index: number) => {
-    setSubtasks(subtasks.filter((_, i) => i !== index));
-  };
+  const removeSubtask = (index: number) => setSubtasks(subtasks.filter((_, i) => i !== index));
 
   const handleSubtaskKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
@@ -138,23 +142,18 @@ const TaskForm = ({
         description: description.trim() || undefined,
         priority,
         tags: tags.length > 0 ? tags : undefined,
-        estimatedMinutes: estimatedMinutes ? parseInt(estimatedMinutes, 10) : 0,
+        estimatedMinutes: estimatedMinutes || 0,
         subtasks: subtasks.length > 0 ? subtasks : undefined,
         isLongTerm,
-        dueDate: dueDate
-          ? new Date(dueDate).toISOString()
-          : initialData
-            ? null
-            : undefined,
+        dueDate: dueDate ? new Date(`${dueDate}T12:00:00`).toISOString() : initialData ? null : undefined,
       });
       if (!initialData) {
         setTitle('');
         setDescription('');
         setPriority('medium');
         setDueDate('');
-        // Reset to default tags again
-        setTags(availableTags.filter((t) => t.isDefault).map((t) => t.name));
-        setEstimatedMinutes('');
+        setTagsOverride(null);
+        setEstimatedMinutes(0);
         setSubtasks([]);
         setSubtaskInput('');
         setIsLongTerm(false);
@@ -176,33 +175,16 @@ const TaskForm = ({
     }
   };
 
-  return (
-    <form
-      className={`bg-white dark:bg-black border rounded-xl shadow-sm transition-all duration-300 mb-6 ${
-        isExpanded ? 'border-blue-400 ring-4 ring-blue-50 dark:ring-blue-900/30' : 'border-slate-200 dark:border-neutral-800'
-      } ${initialData ? 'mb-0 shadow-none border-0' : ''}`}
-      onSubmit={handleSubmit}
-      onKeyDown={handleFormKeyDown}
-    >
-      <div className='flex items-center gap-3 p-3 sm:p-4'>
-        <div className='flex-1 flex items-center gap-3'>
-          <svg
-            className='text-slate-400 shrink-0'
-            width='20'
-            height='20'
-            viewBox='0 0 20 20'
-            fill='none'
-            stroke='currentColor'
-            strokeWidth='2'
-          >
-            <circle cx='10' cy='10' r='7' />
-            <path d='M10 7v6M7 10h6' strokeLinecap='round' />
-          </svg>
+  const formBody = (
+    <form onSubmit={handleSubmit} onKeyDown={handleFormKeyDown} className="w-full">
+      <div className="flex items-center gap-3">
+        <div className="flex flex-1 items-center gap-3">
+          <HugeiconsIcon icon={AddCircleIcon} size={20} strokeWidth={1.9} className="shrink-0 text-[var(--to)]" />
           <input
-            id='task-title-input'
-            type='text'
-            className='flex-1 bg-transparent border-none outline-none text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 text-[15px]'
-            placeholder='What needs to be done?'
+            id="task-title-input"
+            type="text"
+            className="flex-1 bg-transparent border-none outline-none text-[15px] font-medium text-[var(--ink)] placeholder:text-[var(--ink-3)]"
+            placeholder="What needs to be done? (Press N)"
             value={title}
             maxLength={200}
             onChange={(e) => setTitle(e.target.value)}
@@ -212,384 +194,306 @@ const TaskForm = ({
 
         {initialData && onCancel && (
           <button
-            type='button'
-            className='text-slate-500 hover:bg-slate-100 rounded-lg px-3 py-2 text-sm font-semibold transition-colors'
+            type="button"
+            className="rounded-xl px-3 py-2 text-sm font-medium text-[var(--ink-3)] transition hover:bg-white/5 hover:text-[var(--ink)]"
             onClick={onCancel}
           >
             Cancel
           </button>
         )}
 
-        <button
-          type='submit'
-          className='flex items-center gap-2 bg-blue-600 text-white border-none rounded-lg px-4 py-2 text-sm font-semibold cursor-pointer transition-all hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed'
+        <SpecularButton
+          type="submit"
+          size="sm"
+          radius={14}
+          tint="#4f8dff"
+          tintOpacity={0.28}
+          textColor={palette.ink}
+          lineColor="#60a5fa"
           disabled={!title.trim() || isSubmitting}
         >
-          {isSubmitting ? (
-            <div className='w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin' />
-          ) : (
-            <>
-              {initialData ? null : (
-                <svg
-                  width='16'
-                  height='16'
-                  viewBox='0 0 16 16'
-                  fill='none'
-                  stroke='currentColor'
-                  strokeWidth='2'
-                >
-                  <path d='M8 3v10M3 8h10' strokeLinecap='round' />
-                </svg>
-              )}
-              <span className='hidden sm:inline'>
-                {initialData ? 'Save' : 'Add'}
-              </span>
-            </>
-          )}
-        </button>
+          {isSubmitting ? 'Saving…' : initialData ? 'Save' : 'Add Task'}
+        </SpecularButton>
       </div>
 
       {submitError && (
-        <div className='px-3 sm:px-4 pb-3'>
-          <div className='p-3 text-sm text-red-600 bg-red-50 rounded-lg border border-red-100 flex items-center gap-2'>
-            <svg
-              width='16'
-              height='16'
-              viewBox='0 0 24 24'
-              fill='none'
-              stroke='currentColor'
-              strokeWidth='2'
-              strokeLinecap='round'
-              strokeLinejoin='round'
-            >
-              <circle cx='12' cy='12' r='10'></circle>
-              <line x1='12' y1='8' x2='12' y2='12'></line>
-              <line x1='12' y1='16' x2='12.01' y2='16'></line>
-            </svg>
-            {submitError}
-          </div>
+        <div role="alert" className="mt-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs font-medium text-rose-400">
+          {submitError}
         </div>
       )}
 
       <div
-        className={`overflow-hidden transition-all duration-300 ease-in-out px-3 sm:px-4 ${
-          isExpanded
-            ? 'max-h-[1000px] opacity-100 pb-4'
-            : 'max-h-0 opacity-0 pb-0'
+        className={`transition-all duration-300 ease-in-out ${
+          isExpanded ? 'mt-4 max-h-[1100px] opacity-100 overflow-visible' : 'max-h-0 opacity-0 overflow-hidden'
         }`}
       >
-        {/* Description */}
         <textarea
-          className='w-full bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-lg p-3 text-slate-800 dark:text-slate-100 text-sm resize-none outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-50 dark:focus:ring-blue-900/30 mb-4'
-          placeholder='Add a description (optional)'
+          className="mb-4 w-full resize-none rounded-2xl border border-[var(--line)] bg-[var(--panel-elevated)] p-3.5 text-sm text-[var(--ink)] placeholder:text-[var(--ink-3)] outline-none transition focus:border-[var(--to)]"
+          placeholder="Add notes or markdown description (optional)"
           value={description}
           maxLength={1000}
           onChange={(e) => setDescription(e.target.value)}
           rows={2}
         />
 
-        <div className='grid grid-cols-1 md:grid-cols-2 gap-4 mb-4'>
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           {/* Subtasks */}
-          <div className='flex flex-col gap-2'>
-            <label className='text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider'>
+          <div className="flex flex-col gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-3)]">
               Subtasks
-            </label>
-            <div className='flex flex-col gap-2'>
+            </span>
+            <div className="flex flex-col gap-2">
               {subtasks.map((st, index) => (
                 <div
                   key={index}
-                  className='flex items-center gap-2 bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-lg px-3 py-1.5'
+                  className="flex items-center gap-2.5 rounded-xl border border-[var(--line)] bg-[var(--panel-elevated)] px-3 py-2"
                 >
-                  <div className='w-3.5 h-3.5 rounded-sm border-2 border-slate-300 dark:border-neutral-600 shrink-0' />
-                  <span className='text-sm text-slate-700 dark:text-slate-300 flex-1 truncate'>
-                    {st.title}
-                  </span>
+                  <span className="h-3.5 w-3.5 shrink-0 rounded border border-[var(--axis)]" />
+                  <span className="flex-1 truncate text-sm text-[var(--ink-2)]">{st.title}</span>
                   <button
-                    type='button'
+                    type="button"
+                    aria-label={`Remove subtask ${st.title}`}
                     onClick={() => removeSubtask(index)}
-                    className='text-slate-400 hover:text-red-500'
+                    className="text-[var(--ink-3)] transition hover:text-rose-400"
                   >
-                    <svg
-                      width='14'
-                      height='14'
-                      viewBox='0 0 24 24'
-                      fill='none'
-                      stroke='currentColor'
-                      strokeWidth='2'
-                      strokeLinecap='round'
-                      strokeLinejoin='round'
-                    >
-                      <line x1='18' y1='6' x2='6' y2='18'></line>
-                      <line x1='6' y1='6' x2='18' y2='18'></line>
-                    </svg>
+                    <HugeiconsIcon icon={Cancel01Icon} size={14} strokeWidth={2} />
                   </button>
                 </div>
               ))}
-              <div className='flex items-center gap-2'>
+              <div className="flex items-center gap-2">
                 <input
-                  type='text'
-                  className='flex-1 bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-lg px-3 py-1.5 text-sm dark:text-slate-100 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-50 dark:focus:ring-blue-900/30'
-                  placeholder='Add a subtask (press Enter)...'
+                  type="text"
+                  className="flex-1 rounded-xl border border-[var(--line)] bg-[var(--panel-elevated)] px-3 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--ink-3)] outline-none transition focus:border-[var(--to)]"
+                  placeholder="Add a subtask (Enter)…"
                   value={subtaskInput}
                   onChange={(e) => setSubtaskInput(e.target.value)}
                   onKeyDown={handleSubtaskKeyDown}
                 />
                 <button
-                  type='button'
+                  type="button"
                   onClick={addSubtask}
-                  className='p-1.5 bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-slate-400 rounded-lg hover:bg-slate-200 dark:hover:bg-neutral-700'
                   disabled={!subtaskInput.trim()}
+                  aria-label="Add subtask"
+                  className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-[var(--line)] bg-[var(--panel-elevated)] text-[var(--ink-2)] transition hover:text-[var(--ink)] disabled:opacity-40"
                 >
-                  <svg
-                    width='16'
-                    height='16'
-                    viewBox='0 0 24 24'
-                    fill='none'
-                    stroke='currentColor'
-                    strokeWidth='2'
-                    strokeLinecap='round'
-                    strokeLinejoin='round'
-                  >
-                    <line x1='12' y1='5' x2='12' y2='19'></line>
-                    <line x1='5' y1='12' x2='19' y2='12'></line>
-                  </svg>
+                  <HugeiconsIcon icon={PlusSignIcon} size={16} strokeWidth={2} />
                 </button>
               </div>
             </div>
           </div>
 
-          <div className='flex flex-col gap-4'>
-            {/* Tags — multi-select dropdown */}
-            <div className='relative z-10' ref={dropdownRef}>
-              <label className='block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2'>
-                Tags
-                {tags.length > 0 && (
-                  <span className='ml-2 normal-case font-normal text-slate-400 dark:text-slate-500'>
-                    {tags.length}/5
-                  </span>
-                )}
-              </label>
+          <div className="flex flex-col gap-4">
+            {/* Tags multi-select */}
+            <div className="relative z-20" ref={dropdownRef}>
+              <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-3)]">
+                Tags {tags.length > 0 && <span className="ml-1 font-mono opacity-75">({tags.length}/5)</span>}
+              </span>
 
-              {/* Selected tag pills + trigger */}
               <div
-                role='button'
+                role="button"
                 tabIndex={0}
-                aria-haspopup='listbox'
+                aria-haspopup="listbox"
                 aria-expanded={dropdownOpen}
                 onClick={() => setDropdownOpen((o) => !o)}
-                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setDropdownOpen((o) => !o); } }}
-                className={`flex flex-wrap gap-1.5 items-center min-h-[38px] bg-slate-50 dark:bg-neutral-900 border rounded-lg p-2 cursor-pointer transition-colors select-none ${
-                  dropdownOpen
-                    ? 'border-blue-400 ring-2 ring-blue-50 dark:ring-blue-900/30'
-                    : 'border-slate-200 dark:border-neutral-700 hover:border-slate-300 dark:hover:border-neutral-600'
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setDropdownOpen((o) => !o);
+                  }
+                }}
+                className={`flex min-h-[40px] cursor-pointer flex-wrap items-center gap-1.5 rounded-xl border bg-[var(--panel-elevated)] p-2 select-none transition ${
+                  dropdownOpen ? 'border-[var(--to)]' : 'border-[var(--line)] hover:border-white/20'
                 }`}
               >
-                {tags.length === 0 && (
-                  <span className='text-sm text-slate-400 flex-1'>Select tags…</span>
-                )}
+                {tags.length === 0 && <span className="flex-1 text-sm text-[var(--ink-3)]">Select tags…</span>}
                 {tags.map((tagName) => {
                   const tagObj = availableTags.find((t) => t.name === tagName);
+                  const c = tagObj?.color ?? '#818cf8';
                   return (
                     <span
                       key={tagName}
-                      className='flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium border'
+                      className="flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium"
                       style={{
-                        background: tagObj ? `${tagObj.color}15` : '#eef2ff',
-                        borderColor: tagObj ? `${tagObj.color}40` : '#c7d2fe',
-                        color: tagObj?.color ?? '#4f46e5',
+                        backgroundColor: `${c}1f`,
+                        borderColor: `${c}4d`,
+                        color: isDark ? c : '#0f172a',
                       }}
                     >
-                      <span
-                        className='w-1.5 h-1.5 rounded-full shrink-0'
-                        style={{ background: tagObj?.color ?? '#6366f1' }}
-                      />
+                      <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: c }} />
                       {tagName}
                       <button
-                        type='button'
-                        className='opacity-60 hover:opacity-100 transition-opacity'
-                        onClick={(e) => { e.stopPropagation(); removeTag(tagName); }}
-                        tabIndex={-1}
+                        type="button"
+                        aria-label={`Remove tag ${tagName}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          removeTag(tagName);
+                        }}
+                        className="opacity-70 hover:opacity-100"
                       >
-                        <svg width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='3' strokeLinecap='round' strokeLinejoin='round'>
-                          <line x1='18' y1='6' x2='6' y2='18' /><line x1='6' y1='6' x2='18' y2='18' />
-                        </svg>
+                        <HugeiconsIcon icon={Cancel01Icon} size={11} strokeWidth={2.5} />
                       </button>
                     </span>
                   );
                 })}
-                <svg
-                  className={`ml-auto shrink-0 text-slate-400 transition-transform ${dropdownOpen ? 'rotate-180' : ''}`}
-                  width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round'
-                >
-                  <polyline points='6 9 12 15 18 9' />
-                </svg>
+                <HugeiconsIcon
+                  icon={ArrowDown01Icon}
+                  size={15}
+                  strokeWidth={2}
+                  className={`ml-auto shrink-0 text-[var(--ink-3)] transition-transform ${dropdownOpen ? 'rotate-180' : ''}`}
+                />
               </div>
 
-              {/* Dropdown panel */}
               {dropdownOpen && (
                 <div
-                  role='listbox'
-                  aria-multiselectable='true'
-                  className='absolute top-full left-0 right-0 mt-1 bg-white dark:bg-[#0a0a0a] border border-slate-200 dark:border-neutral-800 rounded-xl shadow-lg overflow-hidden z-20'
+                  role="listbox"
+                  aria-multiselectable="true"
+                  className="absolute left-0 right-0 top-full z-30 mt-1.5 overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--panel-solid)] shadow-2xl"
                 >
                   {availableTags.length === 0 ? (
-                    <div className='px-3 py-3 text-xs text-slate-400 text-center'>
+                    <div className="px-4 py-3 text-center text-xs text-[var(--ink-3)]">
                       No tags yet — create one in{' '}
-                      <a href='/tags' className='text-indigo-500 hover:underline'>Tags page</a>
+                      <Link to="/tags" className="text-[var(--to)] hover:underline">
+                        Tags
+                      </Link>
                     </div>
                   ) : (
-                    <ul className='py-1 max-h-48 overflow-y-auto'>
+                    <ul className="max-h-48 overflow-y-auto py-1 custom-scrollbar">
                       {availableTags.map((tag) => {
                         const selected = tags.includes(tag.name);
                         const disabled = !selected && tags.length >= 5;
                         return (
                           <li
                             key={tag._id}
-                            role='option'
+                            role="option"
                             aria-selected={selected}
                             onClick={() => !disabled && toggleTag(tag.name)}
-                            className={`flex items-center gap-3 px-3 py-2 cursor-pointer transition-colors ${
+                            className={`flex items-center gap-3 px-3.5 py-2 text-sm transition ${
                               disabled
-                                ? 'opacity-40 cursor-not-allowed'
+                                ? 'cursor-not-allowed opacity-40'
                                 : selected
-                                  ? 'bg-indigo-50/60 dark:bg-indigo-900/30'
-                                  : 'hover:bg-slate-50 dark:hover:bg-neutral-900'
+                                  ? 'cursor-pointer bg-blue-500/10 text-[var(--ink)]'
+                                  : 'cursor-pointer text-[var(--ink-2)] hover:bg-white/5'
                             }`}
                           >
-                            {/* Checkbox */}
                             <span
-                              className={`w-4 h-4 rounded border-2 flex items-center justify-center shrink-0 transition-colors ${
-                                selected ? 'border-transparent' : 'border-slate-300 dark:border-neutral-600'
+                              className={`grid h-4 w-4 shrink-0 place-items-center rounded border transition ${
+                                selected ? 'border-transparent text-black' : 'border-[var(--axis)]'
                               }`}
-                              style={selected ? { background: tag.color, borderColor: tag.color } : {}}
+                              style={selected ? { backgroundColor: tag.color } : undefined}
                             >
-                              {selected && (
-                                <svg width='9' height='9' viewBox='0 0 12 12' fill='none' stroke='white' strokeWidth='2.5' strokeLinecap='round' strokeLinejoin='round'>
-                                  <path d='M2 6l3 3 5-5' />
-                                </svg>
-                              )}
+                              {selected && <HugeiconsIcon icon={Tick02Icon} size={11} strokeWidth={3} />}
                             </span>
-                            {/* Color dot */}
-                            <span className='w-2 h-2 rounded-full shrink-0' style={{ background: tag.color }} />
-                            {/* Name */}
-                            <span className='text-sm text-slate-700 dark:text-slate-300 flex-1'>{tag.name}</span>
-                            {/* Default badge */}
+                            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: tag.color }} />
+                            <span className="flex-1 truncate">{tag.name}</span>
                             {tag.isDefault && (
-                              <span className='text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-500'>default</span>
+                              <span className="rounded-full bg-indigo-500/15 px-2 py-0.5 text-[10px] font-semibold text-indigo-400">
+                                default
+                              </span>
                             )}
                           </li>
                         );
                       })}
                     </ul>
                   )}
-                  {tags.length >= 5 && (
-                    <div className='px-3 py-1.5 text-xs text-amber-600 bg-amber-50 border-t border-amber-100'>
-                      Maximum 5 tags reached
-                    </div>
-                  )}
                 </div>
               )}
             </div>
 
-            {/* Estimates & Due Date */}
-            <div className='flex flex-row gap-4 items-start'>
-              <div className='flex-1'>
-                <label className='block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2'>
-                  Est. Time (Mins)
-                </label>
-                <input
-                  type='number'
-                  min='0'
-                  step='5'
-                  className='w-full bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-md px-3 py-1.5 text-slate-800 dark:text-slate-100 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-50 dark:focus:ring-blue-900/30'
-                  placeholder='e.g. 30'
+            {/* ScrubField for Estimated Minutes + Due Date */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 items-end">
+              <div>
+                <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-3)]">
+                  Est. Time (Drag)
+                </span>
+                <ScrubField
+                  label="Est"
+                  suffix="m"
                   value={estimatedMinutes}
-                  onChange={(e) => setEstimatedMinutes(e.target.value)}
+                  min={0}
+                  max={480}
+                  step={5}
+                  size="md"
+                  accent={isDark ? '#4f8dff' : '#2563eb'}
+                  chipColor={palette.surfaceAlt}
+                  onChange={setEstimatedMinutes}
+                  className="w-full"
                 />
               </div>
 
-              <div className='flex-1'>
-                <label className='block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2'>
+              <div>
+                <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-3)]">
                   Due Date
                 </label>
                 <input
-                  type='date'
-                  className='w-full bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-md px-3 py-1.5 text-slate-800 dark:text-slate-100 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-50 dark:focus:ring-blue-900/30'
+                  type="date"
+                  className="h-[34px] w-full rounded-lg border border-[var(--line)] bg-[var(--panel-elevated)] px-3 text-xs text-[var(--ink)] outline-none transition focus:border-[var(--to)]"
                   value={dueDate}
                   onChange={(e) => setDueDate(e.target.value)}
                 />
               </div>
             </div>
 
-            {/* Priority and Long Term */}
-            <div className='flex gap-4'>
-              <div className='flex-1'>
-                <label className='block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2'>
+            {/* JellyRadio Priority + SquishSwitch Long-Term */}
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-3)]">
                   Priority
-                </label>
-                <div className='flex gap-2 w-full'>
-                  {(['low', 'medium', 'high'] as const).map((p) => (
-                    <button
-                      key={p}
-                      type='button'
-                      className={`flex-1 px-3 py-1.5 rounded-md border text-xs font-medium capitalize transition-colors ${
-                        priority === p
-                          ? p === 'low'
-                            ? 'bg-emerald-50 border-emerald-500 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'
-                            : p === 'medium'
-                              ? 'bg-amber-50 border-amber-500 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'
-                              : 'bg-red-50 border-red-500 text-red-700 dark:bg-red-900/30 dark:text-red-400'
-                          : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50 dark:bg-neutral-900 dark:border-neutral-700 dark:text-slate-400 dark:hover:bg-neutral-800'
-                      }`}
-                      onClick={() => setPriority(p)}
-                    >
-                      {p}
-                    </button>
-                  ))}
-                </div>
+                </span>
+                <JellyRadio
+                  items={[
+                    { value: 'low', label: 'Low' },
+                    { value: 'medium', label: 'Medium' },
+                    { value: 'high', label: 'High' },
+                  ]}
+                  value={priority}
+                  onChange={(v) => setPriority(v as TaskPriority)}
+                  size="sm"
+                  chipColor={palette.surfaceAlt}
+                  activeColor={priority === 'high' ? '#f43f5e' : priority === 'medium' ? '#f59e0b' : '#2dd4a0'}
+                  textColor={palette.muted}
+                  activeTextColor="#06070b"
+                  ariaLabel="Task priority"
+                />
               </div>
 
-              <div className='shrink-0'>
-                <label className='block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2'>
-                  Keep 24h+
-                </label>
-                <button
-                  type='button'
-                  onClick={() => setIsLongTerm(!isLongTerm)}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-md border text-xs font-medium transition-colors ${
-                    isLongTerm
-                      ? 'bg-blue-50 border-blue-500 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400'
-                      : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50 dark:bg-neutral-900 dark:border-neutral-700 dark:text-slate-400 dark:hover:bg-neutral-800'
-                  }`}
-                >
-                  <div
-                    className={`w-3.5 h-3.5 rounded border flex items-center justify-center ${isLongTerm ? 'bg-blue-500 border-blue-500' : 'border-slate-300 dark:border-neutral-600'}`}
-                  >
-                    {isLongTerm && (
-                      <svg
-                        width='10'
-                        height='10'
-                        viewBox='0 0 12 12'
-                        fill='none'
-                        stroke='white'
-                        strokeWidth='3'
-                      >
-                        <path
-                          d='M2 6l3 3 5-5'
-                          strokeLinecap='round'
-                          strokeLinejoin='round'
-                        />
-                      </svg>
-                    )}
-                  </div>
-                  Long-Term
-                </button>
+              <div className="flex items-center gap-2.5">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-3)]">
+                  24h+
+                </span>
+                <SquishSwitch
+                  checked={isLongTerm}
+                  onChange={setIsLongTerm}
+                  label="Long-Term"
+                  width={48}
+                  height={26}
+                  trackColor={isDark ? '#272a3a' : '#cbd5e1'}
+                  trackOnColor="#4f8dff"
+                  thumbColor="#ffffff"
+                  thumbOnColor="#ffffff"
+                  ariaLabel="Mark as long-term task"
+                />
               </div>
             </div>
           </div>
         </div>
       </div>
     </form>
+  );
+
+  if (initialData) {
+    return formBody;
+  }
+
+  return (
+    <SpotlightCard
+      theme={palette.theme}
+      spotlightColor="rgba(79, 141, 255, 0.22)"
+      intensity={0.75}
+      spotlightSize={380}
+      className="mb-6 !rounded-3xl !p-4 sm:!p-5 !overflow-visible"
+    >
+      {formBody}
+    </SpotlightCard>
   );
 };
 

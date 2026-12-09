@@ -1,24 +1,218 @@
 @import "tailwindcss";
 @custom-variant dark (&:is(.dark *));
 
-@theme {
-  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
-  --color-primary: #3b82f6;
-  --color-primary-hover: #2563eb;
-  --color-success: #10b981;
-  --color-warning: #f59e0b;
-  --color-danger: #ef4444;
-  --color-background: #f8fafc;
-  --color-card: #ffffff;
+/* ---------- Design tokens (inspired by homelab.log / commute-tracker) ---------- */
+:root {
+  color-scheme: light;
+  --bg: #f6f7fb;
+  --panel: rgba(255, 255, 255, 0.84);
+  --panel-solid: #ffffff;
+  --panel-elevated: rgba(241, 245, 249, 0.85);
+  --line: rgba(15, 23, 42, 0.09);
+  --grid: rgba(15, 23, 42, 0.07);
+  --axis: rgba(15, 23, 42, 0.2);
+  --ink: #0f172a;
+  --ink-2: #475569;
+  --ink-3: #64748b;
+
+  /* Semantic data & status hues */
+  --to: #2563eb;
+  --back: #ea580c;
+  --office: #059669;
+  --down: #7c3aed;
+  --up: #db2777;
+  --site: #0284c7;
+  --blocked: #e11d48;
+  --price: #d97706;
+}
+
+html.dark {
+  color-scheme: dark;
+  --bg: #06070b;
+  --panel: rgba(16, 18, 26, 0.72);
+  --panel-solid: #10121a;
+  --panel-elevated: rgba(255, 255, 255, 0.04);
+  --line: rgba(255, 255, 255, 0.08);
+  --grid: rgba(255, 255, 255, 0.07);
+  --axis: rgba(255, 255, 255, 0.16);
+  --ink: #f2f3f7;
+  --ink-2: #b4b9c7;
+  --ink-3: #737a8c;
+
+  /* Semantic data & status hues */
+  --to: #4f8dff;
+  --back: #ff7a45;
+  --office: #2dd4a0;
+  --down: #9b7bff;
+  --up: #ff5fa8;
+  --site: #38bdf8;
+  --blocked: #f43f5e;
+  --price: #ffb347;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-panel-solid: var(--panel-solid);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-to: var(--to);
+  --color-back: var(--back);
+  --color-office: var(--office);
+  --color-down: var(--down);
+  --color-up: var(--up);
+  --color-site: var(--site);
+  --color-blocked: var(--blocked);
+  --color-price: var(--price);
+  --font-sans: "Bricolage Grotesque", system-ui, -apple-system, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 @layer base {
+  html,
   body {
-    background-color: var(--color-background);
-    color: #1e293b;
+    background: var(--bg);
+    color: var(--ink);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
 }
 
-/* Base custom classes if any are needed, but we'll try to stick to utilities */
+::selection {
+  background: color-mix(in oklab, var(--to) 40%, transparent);
+}
+
+/* Tabular figures for timers, counters, and metrics */
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Native <dialog> scroll containment, top-layer entry (@starting-style) & backdrop styling */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog {
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 200ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-behavior: allow-discrete;
+}
+
+dialog[open] {
+  opacity: 1;
+}
+
+@starting-style {
+  dialog[open] {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog {
+    transform: translateY(10px) scale(0.975);
+  }
+
+  dialog[open] {
+    transform: translateY(0) scale(1);
+  }
+
+  @starting-style {
+    dialog[open] {
+      transform: translateY(10px) scale(0.975);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog {
+    transition-duration: 100ms;
+  }
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(3, 4, 8, 0);
+  backdrop-filter: blur(0px);
+  transition-property: background-color, backdrop-filter, display, overlay;
+  transition-duration: 200ms;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+dialog[open]::backdrop {
+  background: rgba(3, 4, 8, 0.72);
+  backdrop-filter: blur(8px);
+}
+
+@starting-style {
+  dialog[open]::backdrop {
+    background: rgba(3, 4, 8, 0);
+    backdrop-filter: blur(0px);
+  }
+}
+
+/* Subtle pulsing "live" dot matching commute-tracker */
+@keyframes live-ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  80%,
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+.live-dot {
+  position: relative;
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .live-dot::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: currentColor;
+    animation: live-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+  }
+}
+
+/* Keep GooeyNav compact and single-line on phones */
+nav[aria-label="Sections"] ul {
+  flex-wrap: nowrap;
+}
+
+@media (max-width: 640px) {
+  nav[aria-label="Sections"] > * {
+    --gn-x: 10px !important;
+    --gn-gap: 1px !important;
+    --gn-font: 12.5px !important;
+  }
+}
+
+/* Hide scrollbars cleanly for horizontal pills */
+.hide-scrollbar {
+  scrollbar-width: none;
+}
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Thin custom scrollbars inside panels */
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--axis) transparent;
+}

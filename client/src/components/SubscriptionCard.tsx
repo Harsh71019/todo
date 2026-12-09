@@ -1,5 +1,10 @@
-import type { Subscription } from '../types/subscription';
 import { formatDistanceToNow, format } from 'date-fns';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { LinkSquare02Icon, Edit02Icon, PauseIcon, PlayIcon } from '@hugeicons/core-free-icons';
+import type { Subscription } from '../types/subscription';
+import SpotlightCard from './bits/SpotlightCard';
+import CountUp from './bits/CountUp';
+import { useBitPalette } from '../context/ThemeContext';
 
 interface SubscriptionCardProps {
   subscription: Subscription;
@@ -8,13 +13,14 @@ interface SubscriptionCardProps {
 }
 
 const SubscriptionCard = ({ subscription, onEdit, onToggle }: SubscriptionCardProps) => {
+  const palette = useBitPalette();
   const { name, amount, currency, billingCycle, nextBillingDate, category, color, isActive, url } = subscription;
 
   const cycleLabel = {
     weekly: 'wk',
     monthly: 'mo',
     quarterly: 'qrt',
-    yearly: 'yr'
+    yearly: 'yr',
   }[billingCycle];
 
   const yearlyAmount = {
@@ -28,7 +34,7 @@ const SubscriptionCard = ({ subscription, onEdit, onToggle }: SubscriptionCardPr
     USD: '$',
     INR: '₹',
     EUR: '€',
-    GBP: '£'
+    GBP: '£',
   }[currency];
 
   const renewalDate = new Date(nextBillingDate);
@@ -44,27 +50,42 @@ const SubscriptionCard = ({ subscription, onEdit, onToggle }: SubscriptionCardPr
 
     let periods: number;
     switch (subscription.billingCycle) {
-      case 'weekly':    periods = Math.max(1, Math.ceil(daysDiff / 7)); break;
-      case 'monthly':   periods = Math.max(1, months + 1); break;
-      case 'quarterly': periods = Math.max(1, Math.ceil((months + 1) / 3)); break;
-      case 'yearly':    periods = Math.max(1, now.getFullYear() - start.getFullYear() + 1); break;
-      default:          periods = 1;
+      case 'weekly':
+        periods = Math.max(1, Math.ceil(daysDiff / 7));
+        break;
+      case 'monthly':
+        periods = Math.max(1, months + 1);
+        break;
+      case 'quarterly':
+        periods = Math.max(1, Math.ceil((months + 1) / 3));
+        break;
+      case 'yearly':
+        periods = Math.max(1, now.getFullYear() - start.getFullYear() + 1);
+        break;
+      default:
+        periods = 1;
     }
     return periods * subscription.amount;
   };
 
   return (
-    <div className={`relative bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-800 rounded-2xl p-5 transition-all hover:shadow-lg hover:border-blue-500/30 overflow-hidden ${!isActive ? 'opacity-60 grayscale-[0.5]' : ''}`}>
-      {/* Left side accent border */}
-      <div 
-        className="absolute top-0 left-0 w-1.5 h-full" 
+    <SpotlightCard
+      theme={palette.theme}
+      spotlightColor={`color-mix(in oklab, ${color} 28%, transparent)`}
+      intensity={isActive ? 0.8 : 0.35}
+      spotlightSize={300}
+      className={`relative !rounded-3xl !p-5 transition-opacity ${!isActive ? 'opacity-60 grayscale-[0.4]' : ''}`}
+    >
+      <span
+        className="absolute left-0 top-4 bottom-4 w-1 rounded-r-full"
         style={{ backgroundColor: color }}
+        aria-hidden="true"
       />
 
-      <div className="flex justify-between items-start mb-4 pl-2">
+      <div className="mb-4 flex items-start justify-between gap-2 pl-2">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <h3 className="font-bold text-slate-900 dark:text-white truncate" title={name}>
+            <h3 className="truncate font-semibold text-[var(--ink)]" title={name}>
               {name}
             </h3>
             {url && (
@@ -72,69 +93,76 @@ const SubscriptionCard = ({ subscription, onEdit, onToggle }: SubscriptionCardPr
                 href={url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="shrink-0 text-slate-300 hover:text-blue-500 dark:text-neutral-600 dark:hover:text-blue-400 transition-colors"
-                title="Open service"
-                onClick={e => e.stopPropagation()}
+                aria-label={`Open ${name} website`}
+                onClick={(e) => e.stopPropagation()}
+                className="shrink-0 text-[var(--ink-3)] transition hover:text-[var(--to)]"
               >
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+                <HugeiconsIcon icon={LinkSquare02Icon} size={13} strokeWidth={2} />
               </a>
             )}
           </div>
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+          <span className="text-[11px] font-medium text-[var(--ink-3)]">
             {category}
           </span>
         </div>
-        <div className="text-right ml-2 shrink-0">
-          <div className="text-lg font-black text-slate-900 dark:text-white tabular-nums">
-            {currencySymbol}{amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            <span className="text-xs font-medium text-slate-400 dark:text-slate-500 ml-0.5">/{cycleLabel}</span>
+
+        <div className="ml-2 shrink-0 text-right">
+          <div className="tnum text-lg font-bold text-[var(--ink)]">
+            {currencySymbol}
+            <CountUp to={amount} decimals={amount % 1 === 0 ? 0 : 2} duration={0.9} separator="," />
+            <span className="ml-0.5 text-xs font-normal text-[var(--ink-3)]">/{cycleLabel}</span>
           </div>
           {billingCycle !== 'yearly' && (
-            <div className="text-[10px] font-bold text-slate-400 dark:text-slate-500 mt-0.5">
-              {currencySymbol}{yearlyAmount.toLocaleString(undefined, { maximumFractionDigits: 0 })}/yr
+            <div className="tnum mt-0.5 text-[11px] text-[var(--ink-3)]">
+              {currencySymbol}
+              {yearlyAmount.toLocaleString(undefined, { maximumFractionDigits: 0 })}/yr
             </div>
           )}
-          <div className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
-            Spent: {currencySymbol}{calculateTotalSpent().toLocaleString(undefined, { maximumFractionDigits: 0 })}
+          <div className="tnum mt-0.5 text-[11px] font-medium text-emerald-400">
+            Spent {currencySymbol}
+            {calculateTotalSpent().toLocaleString(undefined, { maximumFractionDigits: 0 })}
           </div>
         </div>
       </div>
 
-      <div className="flex items-center justify-between text-xs mb-4 pl-2">
+      <div className="mb-4 flex items-center justify-between pl-2 text-xs">
         <div className="flex flex-col">
-          <span className="text-slate-400 dark:text-slate-500 mb-0.5">Next Renewal</span>
-          <span className={`font-semibold ${isOverdue ? 'text-red-500' : 'text-slate-700 dark:text-slate-300'}`}>
+          <span className="mb-0.5 text-[var(--ink-3)]">Next Renewal</span>
+          <span className={`font-medium ${isOverdue ? 'text-rose-400' : 'text-[var(--ink-2)]'}`}>
             {format(renewalDate, 'MMM d, yyyy')}
           </span>
         </div>
-        <div className="text-right flex flex-col">
-          <span className="text-slate-400 dark:text-slate-500 mb-0.5">Remaining</span>
-          <span className={`font-semibold ${isOverdue ? 'text-red-500' : 'text-blue-500 dark:text-blue-400'}`}>
+        <div className="flex flex-col text-right">
+          <span className="mb-0.5 text-[var(--ink-3)]">Remaining</span>
+          <span className={`font-medium ${isOverdue ? 'text-rose-400' : 'text-[var(--site)]'}`}>
             {isOverdue ? 'Overdue' : formatDistanceToNow(renewalDate, { addSuffix: true })}
           </span>
         </div>
       </div>
 
-      <div className="flex items-center gap-2 pt-4 border-t border-slate-100 dark:border-neutral-800 pl-2">
+      <div className="flex items-center gap-2 border-t border-[var(--line)] pt-3.5 pl-2">
         <button
+          type="button"
           onClick={() => onEdit(subscription)}
-          className="flex-1 py-1.5 rounded-lg bg-slate-50 dark:bg-neutral-800 text-slate-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 font-bold text-[10px] uppercase tracking-wider transition-colors"
+          className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--panel-elevated)] py-1.5 text-xs font-medium text-[var(--ink-2)] transition hover:text-[var(--ink)]"
         >
+          <HugeiconsIcon icon={Edit02Icon} size={13} strokeWidth={2} />
           Edit
         </button>
         <button
+          type="button"
           onClick={() => onToggle(subscription._id)}
-          className={`flex-1 py-1.5 rounded-lg font-bold text-[10px] uppercase tracking-wider transition-colors ${
-            isActive 
-              ? 'bg-amber-50 dark:bg-amber-900/10 text-amber-600 dark:text-amber-400 hover:bg-amber-100' 
-              : 'bg-emerald-50 dark:bg-emerald-900/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100'
+          className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl py-1.5 text-xs font-medium transition ${
+            isActive
+              ? 'bg-amber-500/15 text-amber-400 hover:bg-amber-500/25'
+              : 'bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25'
           }`}
         >
+          <HugeiconsIcon icon={isActive ? PauseIcon : PlayIcon} size={13} strokeWidth={2} />
           {isActive ? 'Pause' : 'Resume'}
         </button>
       </div>
-
-    </div>
+    </SpotlightCard>
   );
 };
 

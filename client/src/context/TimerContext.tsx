@@ -20,7 +20,7 @@ interface TimerContextValue {
   sessionId: string | null;
   startTimer: (task: Task) => void;
   pauseTimer: () => void;
-  resumeTimer: () => void;
+  resumeTimer: (targetTask?: Task) => void;
   resetTimer: () => void;
   stopTimer: () => void;
   completeTimer: () => void;
@@ -82,7 +82,7 @@ export const TimerProvider = ({ children }: { children: ReactNode }) => {
 
       playPomodoroComplete();
       sendNotification(
-        'Pomodoro complete! 🍅',
+        'Pomodoro complete',
         isLongBreak ? 'Time for a 15-min break.' : 'Take a 5-min break.'
       );
 
@@ -121,24 +121,43 @@ export const TimerProvider = ({ children }: { children: ReactNode }) => {
   }, [isActive, handlePhaseEnd]);
 
   const startTimer = (task: Task) => {
+    // Only bind a new idle task if no timer is currently running or paused mid-session
+    if (isActive || phase !== 'idle') return;
     if (activeTask?._id !== task._id) {
       setActiveTask(task);
       setTimeLeft(POMODORO);
-      setIsActive(false);
-      setPhase('idle');
       setSessionId(null);
       setPomodoroCount(0);
     }
   };
 
-  const resumeTimer = () => {
-    if (!activeTask) return;
+  const resumeTimer = (targetTask?: Task) => {
+    const taskToFocus = targetTask ?? activeTask;
+    if (!taskToFocus) return;
+
+    // Switching focus to a different task mid-session: cleanly close any open session first
+    if (activeTask?._id !== taskToFocus._id) {
+      if (phase === 'focus' && sessionId) {
+        focusApi.stopSession(sessionId, 'abandoned').catch(() => {});
+      }
+      setActiveTask(taskToFocus);
+      setTimeLeft(POMODORO);
+      setPomodoroCount(0);
+      setIsActive(true);
+      setPhase('focus');
+      setSessionId(null);
+      focusApi.startSession(taskToFocus._id)
+        .then((s) => setSessionId(s._id))
+        .catch(() => {});
+      return;
+    }
+
     setIsActive(true);
-    
+
     // Only start a backend session if we are in focus phase (or transitioning to it)
     if (phase === 'idle' || phase === 'focus') {
       setPhase('focus');
-      focusApi.startSession(activeTask._id)
+      focusApi.startSession(taskToFocus._id)
         .then((s) => setSessionId(s._id))
         .catch(() => {});
     }

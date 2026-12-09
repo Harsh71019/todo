@@ -1,21 +1,31 @@
 import { useState } from 'react';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { PlusSignIcon, CreditCardIcon } from '@hugeicons/core-free-icons';
 import { useSubscriptions } from '../hooks/useSubscriptions';
+import { useBitPalette } from '../context/ThemeContext';
 import SubscriptionCard from '../components/SubscriptionCard';
 import SubscriptionForm from '../components/SubscriptionForm';
+import BlurText from '../components/bits/BlurText';
+import ShinyText from '../components/bits/ShinyText';
+import SpotlightCard from '../components/bits/SpotlightCard';
+import CountUp from '../components/bits/CountUp';
+import RubberSegment from '../components/bits/RubberSegment';
+import SpecularButton from '../components/bits/SpecularButton';
 import type { Subscription, SubscriptionInput } from '../types/subscription';
 
 const SubscriptionsPage = () => {
-  const { 
-    subscriptions, 
-    loading, 
-    error, 
-    stats, 
-    addSubscription, 
-    updateSubscription, 
-    deleteSubscription, 
-    toggleActive 
+  const {
+    subscriptions,
+    loading,
+    error,
+    stats,
+    addSubscription,
+    updateSubscription,
+    deleteSubscription,
+    toggleActive,
   } = useSubscriptions();
 
+  const palette = useBitPalette();
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingSub, setEditingSub] = useState<Subscription | null>(null);
   const [filter, setFilter] = useState<'all' | 'active' | 'paused'>('all');
@@ -38,7 +48,7 @@ const SubscriptionsPage = () => {
     setEditingSub(null);
   };
 
-  const filteredSubs = subscriptions.filter(s => {
+  const filteredSubs = subscriptions.filter((s) => {
     if (filter === 'active') return s.isActive;
     if (filter === 'paused') return !s.isActive;
     return true;
@@ -46,113 +56,137 @@ const SubscriptionsPage = () => {
 
   if (loading && subscriptions.length === 0) {
     return (
-      <div className="flex-1 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500" />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        {[1, 2, 3].map((i) => (
+          <SpotlightCard key={i} theme={palette.theme} className="!h-32 !rounded-3xl animate-pulse" />
+        ))}
       </div>
     );
   }
 
+  const CURRENCY_SYMBOLS: Record<string, string> = { USD: '$', INR: '₹', EUR: '€', GBP: '£' };
+  const sym = CURRENCY_SYMBOLS[stats.currency] ?? '';
+
   return (
-    <div className="flex-1 p-6 md:p-10 max-w-7xl mx-auto w-full">
-      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-10">
+    <div>
+      <header className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">Subscriptions</h1>
-          <p className="text-slate-500 dark:text-slate-400 font-medium">
-            {stats.activeCount} active subscriptions · {stats.dueThisMonth} renewals this month
-          </p>
+          <BlurText
+            text="Subscriptions"
+            animateBy="words"
+            direction="top"
+            delay={70}
+            className="text-4xl font-semibold tracking-tight text-[var(--ink)] sm:text-5xl"
+          />
+          <div className="mt-3 flex items-center gap-3">
+            <span className="live-dot text-[var(--price)]" aria-hidden="true" />
+            <ShinyText
+              text={`${stats.activeCount} active · ${stats.dueThisMonth} due this month`}
+              speed={3}
+              color={palette.muted}
+              shineColor={palette.ink}
+              className="text-base font-medium"
+            />
+          </div>
         </div>
-        <button
+
+        <SpecularButton
+          size="sm"
+          radius={14}
+          tint="#ffb347"
+          tintOpacity={0.28}
+          textColor={palette.ink}
+          lineColor="#fbbf24"
           onClick={() => setIsFormOpen(true)}
-          className="bg-blue-600 text-white px-6 py-3 rounded-2xl font-black uppercase tracking-widest text-xs shadow-xl shadow-blue-500/20 hover:bg-blue-700 transition-all flex items-center justify-center gap-2"
+          className="font-semibold"
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          <HugeiconsIcon icon={PlusSignIcon} size={16} strokeWidth={2.2} />
           Add Subscription
-        </button>
+        </SpecularButton>
       </header>
 
-      {/* Summary Cards */}
-      {(() => {
-        const CURRENCY_SYMBOLS: Record<string, string> = { USD: '$', INR: '₹', EUR: '€', GBP: '£' };
-        const sym = CURRENCY_SYMBOLS[stats.currency] ?? '';
-        const fmt = (n: number, decimals = 2) =>
-          sym + n.toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
-        return (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-10">
-            <div className="bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-800 rounded-3xl p-6 shadow-sm">
-              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 block mb-1">Monthly Spend</span>
-              <div className="text-3xl font-black text-slate-900 dark:text-white tabular-nums">
-                {fmt(stats.monthlySpend)}
-              </div>
-              {stats.mixedCurrencies && <p className="text-[10px] text-slate-400 mt-1">Mixed currencies — dominant shown</p>}
-            </div>
-            <div className="bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-800 rounded-3xl p-6 shadow-sm">
-              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-500 block mb-1">Yearly Spend</span>
-              <div className="text-3xl font-black text-slate-900 dark:text-white tabular-nums">
-                {fmt(stats.yearlySpend, 0)}
-              </div>
-            </div>
-            <div className="bg-blue-600 rounded-3xl p-6 shadow-xl shadow-blue-500/20 text-white">
-              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-blue-200 block mb-1">Due This Month</span>
-              <div className="text-3xl font-black tabular-nums">
-                {stats.dueThisMonth} <span className="text-sm font-bold uppercase tracking-widest text-blue-100 ml-1">Renewals</span>
-              </div>
-            </div>
+      {/* Summary Tiles */}
+      <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <SpotlightCard theme={palette.theme} spotlightColor="rgba(255, 179, 71, 0.25)" intensity={0.8} className="!rounded-3xl !p-6">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-[var(--ink-3)]">
+            <span className="h-2 w-2 rounded-full bg-[var(--price)]" />
+            Monthly Spend
           </div>
-        );
-      })()}
+          <div className="tnum mt-3 text-3xl sm:text-4xl font-semibold tracking-tight text-[var(--ink)]">
+            <CountUp to={stats.monthlySpend} decimals={2} prefix={sym} separator="," duration={1.1} />
+          </div>
+          {stats.mixedCurrencies && <p className="mt-2 text-xs text-[var(--ink-3)]">Mixed currencies — dominant shown</p>}
+        </SpotlightCard>
 
-      <div className="flex items-center gap-4 mb-6 overflow-x-auto pb-2 custom-scrollbar">
-        <button
-          onClick={() => setFilter('all')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-widest transition-all ${filter === 'all' ? 'bg-slate-900 text-white dark:bg-white dark:text-black' : 'bg-slate-100 dark:bg-neutral-800 text-slate-500 hover:bg-slate-200 dark:hover:bg-neutral-700'}`}
-        >
-          All ({subscriptions.length})
-        </button>
-        <button
-          onClick={() => setFilter('active')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-widest transition-all ${filter === 'active' ? 'bg-emerald-500 text-white' : 'bg-slate-100 dark:bg-neutral-800 text-slate-500 hover:bg-slate-200 dark:hover:bg-neutral-700'}`}
-        >
-          Active ({stats.activeCount})
-        </button>
-        <button
-          onClick={() => setFilter('paused')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-widest transition-all ${filter === 'paused' ? 'bg-amber-500 text-white' : 'bg-slate-100 dark:bg-neutral-800 text-slate-500 hover:bg-slate-200 dark:hover:bg-neutral-700'}`}
-        >
-          Paused ({stats.pausedCount})
-        </button>
+        <SpotlightCard theme={palette.theme} spotlightColor="rgba(45, 212, 160, 0.25)" intensity={0.8} className="!rounded-3xl !p-6">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-[var(--ink-3)]">
+            <span className="h-2 w-2 rounded-full bg-[var(--office)]" />
+            Yearly Spend
+          </div>
+          <div className="tnum mt-3 text-3xl sm:text-4xl font-semibold tracking-tight text-[var(--ink)]">
+            <CountUp to={stats.yearlySpend} decimals={0} prefix={sym} separator="," duration={1.2} />
+          </div>
+        </SpotlightCard>
+
+        <SpotlightCard theme={palette.theme} spotlightColor="rgba(255, 95, 168, 0.25)" intensity={0.8} className="!rounded-3xl !p-6">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-[var(--ink-3)]">
+            <span className="h-2 w-2 rounded-full bg-[var(--up)]" />
+            Due This Month
+          </div>
+          <div className="tnum mt-3 text-3xl sm:text-4xl font-semibold tracking-tight text-[var(--ink)]">
+            <CountUp to={stats.dueThisMonth} duration={0.9} />
+            <span className="ml-2 text-sm font-medium text-[var(--ink-3)]">renewals</span>
+          </div>
+        </SpotlightCard>
+      </div>
+
+      <div className="mb-6">
+        <RubberSegment
+          items={[
+            { value: 'all', label: `All (${subscriptions.length})` },
+            { value: 'active', label: `Active (${stats.activeCount})` },
+            { value: 'paused', label: `Paused (${stats.pausedCount})` },
+          ]}
+          value={filter}
+          onChange={(v) => setFilter(v as 'all' | 'active' | 'paused')}
+          size="md"
+          trackColor={palette.track}
+          thumbColor={palette.thumb}
+          textColor={palette.muted}
+          activeTextColor={palette.activeInk}
+          aria-label="Filter subscriptions"
+        />
       </div>
 
       {error && (
-        <div className="p-4 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 rounded-2xl border border-red-100 dark:border-red-900/30 mb-6 font-bold text-sm">
+        <div role="alert" className="mb-6 rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-400">
           {error}
         </div>
       )}
 
       {filteredSubs.length === 0 ? (
-        <div className="bg-slate-50 dark:bg-neutral-900/50 border-2 border-dashed border-slate-200 dark:border-neutral-800 rounded-[3rem] p-20 flex flex-col items-center justify-center text-center">
-          <div className="w-20 h-20 bg-white dark:bg-neutral-800 rounded-3xl flex items-center justify-center shadow-xl mb-6">
-            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="text-slate-300"><rect x="2" y="5" width="20" height="14" rx="2" /><line x1="2" y1="10" x2="22" y2="10" /></svg>
+        <SpotlightCard theme={palette.theme} className="flex flex-col items-center justify-center !rounded-3xl !py-16 text-center">
+          <div className="mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-amber-500/15 text-amber-400">
+            <HugeiconsIcon icon={CreditCardIcon} size={26} strokeWidth={1.8} />
           </div>
-          <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">No subscriptions found</h3>
-          <p className="text-slate-500 dark:text-slate-400 max-w-xs mx-auto">
-            {filter !== 'all' ? `You don't have any ${filter} subscriptions.` : "Start tracking your recurring bills by adding your first subscription."}
+          <h3 className="text-lg font-semibold text-[var(--ink)]">No subscriptions found</h3>
+          <p className="mt-1 max-w-xs text-sm text-[var(--ink-3)]">
+            {filter !== 'all'
+              ? `You don't have any ${filter} subscriptions.`
+              : 'Start tracking recurring bills by adding your first subscription.'}
           </p>
-        </div>
+        </SpotlightCard>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          {filteredSubs.map(sub => (
-            <SubscriptionCard
-              key={sub._id}
-              subscription={sub}
-              onEdit={handleEdit}
-              onToggle={toggleActive}
-            />
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {filteredSubs.map((sub) => (
+            <SubscriptionCard key={sub._id} subscription={sub} onEdit={handleEdit} onToggle={toggleActive} />
           ))}
         </div>
       )}
 
       {isFormOpen && (
         <SubscriptionForm
+          key={editingSub?._id ?? 'new'}
           subscription={editingSub}
           onSave={handleSave}
           onDelete={deleteSubscription}

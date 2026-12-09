@@ -1,10 +1,35 @@
-import { useEffect, useState } from 'react';
-import type { Task } from '../types/task';
-import type { FocusSession } from '../types/focusSession';
+import { useEffect, useId, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { format } from 'date-fns';
+import { HugeiconsIcon } from '@hugeicons/react';
+import {
+  Archive02Icon,
+  Calendar03Icon,
+  Cancel01Icon,
+  Clock01Icon,
+  Coffee01Icon,
+  Delete02Icon,
+  Edit02Icon,
+  PauseIcon,
+  PlayIcon,
+  RotateLeft01Icon,
+  Target02Icon,
+  Tick02Icon,
+} from '@hugeicons/core-free-icons';
+import type { Task } from '../types/task';
+import type { FocusSession } from '../types/focusSession';
 import { useTimer } from '../context/TimerContext';
+import { useBitPalette, useTheme } from '../context/ThemeContext';
 import { getSessionsByTask } from '../services/focusApi';
+import BitDialog from './ui/BitDialog';
+import SpotlightCard from './bits/SpotlightCard';
+import StatusMark from './bits/StatusMark';
+import SpringCheck from './bits/SpringCheck';
+import AnimatedList, { type AnimatedListEntry } from './bits/AnimatedList';
+import SpecularButton from './bits/SpecularButton';
+import HoldButton from './bits/HoldButton';
+import WarmTooltip from './bits/WarmTooltip';
 
 interface TaskDetailModalProps {
   task: Task;
@@ -16,6 +41,10 @@ interface TaskDetailModalProps {
   onEdit?: (task: Task) => void;
 }
 
+const POMODORO = 25 * 60;
+const SHORT_BREAK = 5 * 60;
+const LONG_BREAK = 15 * 60;
+
 const formatDuration = (seconds: number) => {
   if (seconds < 60) return `${seconds}s`;
   const m = Math.floor(seconds / 60);
@@ -25,10 +54,16 @@ const formatDuration = (seconds: number) => {
   return rem > 0 ? `${h}h ${rem}m` : `${h}h`;
 };
 
+const formatDateLabel = (dateStr: string) => {
+  const date = new Date(dateStr);
+  const now = new Date();
+  const sameYear = date.getFullYear() === now.getFullYear();
+  return format(date, sameYear ? 'MMM d' : 'MMM d, yyyy');
+};
+
 const formatSessionDate = (dateStr: string) => {
   const d = new Date(dateStr);
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) +
-    ', ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  return `${format(d, 'MMM d')} · ${format(d, 'h:mm a')}`;
 };
 
 const TaskDetailModal = ({
@@ -37,232 +72,591 @@ const TaskDetailModal = ({
   onToggle,
   onToggleSubtask,
   onDelete,
-  onEdit
+  onArchive,
+  onEdit,
 }: TaskDetailModalProps) => {
-  const { activeTask, timeLeft, isActive, phase, pomodoroCount, startTimer, pauseTimer, resumeTimer, resetTimer, completeTimer, skipBreak } = useTimer();
+  const titleId = useId();
+  const { isDark } = useTheme();
+  const palette = useBitPalette();
+  const {
+    activeTask,
+    timeLeft,
+    isActive,
+    phase,
+    pomodoroCount,
+    startTimer,
+    pauseTimer,
+    resumeTimer,
+    resetTimer,
+    completeTimer,
+    skipBreak,
+  } = useTimer();
+
   const [sessions, setSessions] = useState<FocusSession[]>([]);
-  const isCompleted = task.status === 'completed';
+  const [optimistic, setOptimistic] = useState<{
+    taskId: string;
+    completed?: boolean;
+    subtasks?: Task['subtasks'];
+  } | null>(null);
+  const initializedTaskIdRef = useRef<string | null>(null);
+
+  const activeOverride = optimistic?.taskId === task._id ? optimistic : null;
+  const localCompleted =
+    activeOverride?.completed !== undefined
+      ? activeOverride.completed
+      : task.status === 'completed';
+  const localSubtasks = activeOverride?.subtasks ?? task.subtasks ?? [];
 
   useEffect(() => {
-    startTimer(task);
-    getSessionsByTask(task._id).then(setSessions).catch(() => {});
-  }, [task._id, task, startTimer]);
-
-  const formatTime = (seconds: number) => {
-    const m = Math.floor(seconds / 60);
-    const s = seconds % 60;
-    return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
-  };
-
-  const POMODORO = 25 * 60;
-  const SHORT_BREAK = 5 * 60;
-  const LONG_BREAK = 15 * 60;
-
-  const getPhaseInfo = () => {
-    switch (phase) {
-      case 'short-break': return { label: 'Short Break', duration: SHORT_BREAK, color: 'text-emerald-500', bg: 'bg-emerald-500' };
-      case 'long-break': return { label: 'Long Break', duration: LONG_BREAK, color: 'text-violet-500', bg: 'bg-violet-500' };
-      default: return { label: 'Focus Mode', duration: POMODORO, color: 'text-blue-500', bg: 'bg-blue-500' };
+    if (initializedTaskIdRef.current !== task._id) {
+      initializedTaskIdRef.current = task._id;
+      startTimer(task);
     }
-  };
+  }, [task, startTimer]);
 
-  const phaseInfo = getPhaseInfo();
-  const isBreak = phase === 'short-break' || phase === 'long-break';
-  const displayTimeLeft = activeTask?._id === task._id ? timeLeft : POMODORO;
-  const progress = ((phaseInfo.duration - displayTimeLeft) / phaseInfo.duration) * 100;
+  useEffect(() => {
+    let cancelled = false;
+    getSessionsByTask(task._id)
+      .then((data) => {
+        if (!cancelled) setSessions(data);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [task._id]);
 
-  const totalSessionSeconds = sessions.reduce((acc, s) => acc + s.durationSeconds, 0);
-  const sessionPomodoros = sessions.filter(s => s.isPomodoro).length;
+  const isDeleted = Boolean(task.isDeleted);
+  const isArchived = Boolean(task.isArchived);
+  const isThisTask = activeTask?._id === task._id;
+  const isTimerRunning = isThisTask && isActive;
+
+  const isOverdue = (() => {
+    if (!task.dueDate || localCompleted || isDeleted) return false;
+    const endOfDueDay = new Date(task.dueDate);
+    endOfDueDay.setHours(23, 59, 59, 999);
+    return endOfDueDay < new Date();
+  })();
+
+  const priorityMeta = {
+    high: { hex: '#f43f5e', label: 'High', textClass: 'text-rose-400' },
+    medium: { hex: '#ffb347', label: 'Medium', textClass: 'text-amber-400' },
+    low: { hex: '#2dd4a0', label: 'Low', textClass: 'text-emerald-400' },
+  }[task.priority];
+
+  const activePhase = isThisTask ? phase : 'idle';
+  const phaseInfo =
+    activePhase === 'short-break'
+      ? { label: 'Short Break', duration: SHORT_BREAK, accent: '#2dd4a0', textClass: 'text-emerald-400' }
+      : activePhase === 'long-break'
+        ? { label: 'Long Break', duration: LONG_BREAK, accent: '#9b7bff', textClass: 'text-violet-400' }
+        : { label: 'Focus Session', duration: POMODORO, accent: '#4f8dff', textClass: 'text-blue-400' };
+
+  const isBreak = activePhase === 'short-break' || activePhase === 'long-break';
+  const displayTimeLeft = isThisTask ? timeLeft : POMODORO;
+  const mins = Math.floor(displayTimeLeft / 60);
+  const secs = displayTimeLeft % 60;
+  const progress = Math.min(
+    100,
+    Math.max(0, Math.round(((phaseInfo.duration - displayTimeLeft) / phaseInfo.duration) * 100))
+  );
+  const hasElapsed = displayTimeLeft < phaseInfo.duration;
 
   const currentCycleCount = pomodoroCount % 4 === 0 && pomodoroCount > 0 ? 4 : pomodoroCount % 4;
+  const completedSubtasksCount = localSubtasks.filter((s) => s.isCompleted).length;
+  const totalSubtasksCount = localSubtasks.length;
+  const subtaskProgress = totalSubtasksCount > 0 ? (completedSubtasksCount / totalSubtasksCount) * 100 : 0;
 
-  return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/80 dark:bg-black/90 backdrop-blur-md p-4 animate-in fade-in duration-300">
-      <div className="bg-white dark:bg-[#0a0a0a] border border-slate-200 dark:border-neutral-800 rounded-[2.5rem] shadow-2xl max-w-4xl w-full max-h-[90vh] flex flex-col md:flex-row overflow-hidden">
+  const totalSessionSeconds = sessions.reduce((acc, s) => acc + s.durationSeconds, 0);
+  const displayFocusSeconds = Math.max(task.totalFocusSeconds || 0, totalSessionSeconds);
+  const sessionPomodoros = Math.max(
+    task.completedPomodoros || 0,
+    sessions.filter((s) => s.isPomodoro).length
+  );
 
-        {/* Left Side: Task Content */}
-        <div className="flex-1 p-8 md:p-12 overflow-y-auto custom-scrollbar">
-          <header className="flex justify-between items-start mb-8">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className={`text-[10px] font-bold uppercase tracking-[0.2em] px-3 py-1 rounded-full ${
-                task.priority === 'high' ? 'bg-red-50 text-red-600 dark:bg-red-900/20 dark:text-red-400' :
-                task.priority === 'medium' ? 'bg-amber-50 text-amber-600 dark:bg-amber-900/20 dark:text-amber-400' :
-                'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/20 dark:text-emerald-400'
-              }`}>
-                {task.priority} Priority
-              </span>
-              {task.isLongTerm && (
-                <span className="text-[10px] font-bold uppercase tracking-[0.2em] px-3 py-1 rounded-full bg-blue-50 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400">
-                  Long Term
-                </span>
-              )}
-            </div>
-            <button
-              onClick={onClose}
-              className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 p-2 rounded-full transition-colors"
-            >
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-            </button>
-          </header>
+  const statusMarkValue = isDeleted
+    ? 'cancelled'
+    : isTimerRunning
+      ? 'running'
+      : localCompleted
+        ? 'done'
+        : 'pending';
 
-          <h2 className={`text-3xl md:text-4xl font-bold mb-6 tracking-tight ${isCompleted ? 'line-through text-slate-400 dark:text-slate-600' : 'text-slate-900 dark:text-white'}`}>
-            {task.title}
-          </h2>
+  const historyItems: AnimatedListEntry[] = sessions.map((s) => ({
+    id: s._id,
+    icon: (
+      <span
+        className={`grid h-7 w-7 place-items-center rounded-lg ${
+          s.isPomodoro ? 'bg-blue-500/12 text-blue-400' : 'bg-[var(--panel-elevated)] text-[var(--ink-3)]'
+        }`}
+      >
+        <HugeiconsIcon icon={s.isPomodoro ? Target02Icon : Clock01Icon} size={14} strokeWidth={1.9} />
+      </span>
+    ),
+    title: formatDuration(s.durationSeconds),
+    description: formatSessionDate(s.startedAt),
+    meta: (
+      <span
+        className={`rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
+          s.status === 'completed'
+            ? 'bg-emerald-500/15 text-emerald-400'
+            : 'bg-white/[0.06] text-[var(--ink-3)] dark:bg-white/[0.06] bg-slate-500/10'
+        }`}
+      >
+        {s.status}
+      </span>
+    ),
+  }));
 
-          {task.description && (
-            <div className="prose prose-slate dark:prose-invert max-w-none mb-10 text-slate-600 dark:text-slate-400 leading-relaxed">
-              <ReactMarkdown remarkPlugins={[remarkGfm]}>{task.description}</ReactMarkdown>
-            </div>
-          )}
+  const handleToggleComplete = () => {
+    if (isDeleted) return;
+    setOptimistic((prev) => ({
+      ...(prev?.taskId === task._id ? prev : { taskId: task._id }),
+      completed: !localCompleted,
+    }));
+    onToggle(task._id);
+  };
 
-          {task.subtasks && task.subtasks.length > 0 && (
-            <section className="mb-10">
-              <h3 className="text-xs font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500 mb-4">Subtasks</h3>
-              <div className="space-y-3">
-                {task.subtasks.map((st, idx) => (
-                  <label key={idx} className="flex items-center gap-4 group cursor-pointer">
-                    <input
-                      type="checkbox"
-                      className="w-5 h-5 rounded border-2 border-slate-200 dark:border-neutral-700 text-blue-600 focus:ring-0 transition-all cursor-pointer"
-                      checked={st.isCompleted}
-                      onChange={() => onToggleSubtask?.(task._id, idx)}
-                    />
-                    <span className={`text-lg transition-colors ${st.isCompleted ? 'line-through text-slate-400 dark:text-slate-600' : 'text-slate-700 dark:text-slate-300'}`}>
-                      {st.title}
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </section>
-          )}
+  const handleSubtaskToggle = (idx: number) => {
+    if (isDeleted || !onToggleSubtask) return;
+    const nextSubtasks = localSubtasks.map((item, i) =>
+      i === idx ? { ...item, isCompleted: !item.isCompleted } : item
+    );
+    setOptimistic((prev) => ({
+      ...(prev?.taskId === task._id ? prev : { taskId: task._id }),
+      subtasks: nextSubtasks,
+    }));
+    onToggleSubtask(task._id, idx);
+  };
 
-          {task.tags && task.tags.length > 0 && (
-            <div className="flex flex-wrap gap-2 mb-10">
-              {task.tags.map(tag => (
-                <span key={tag} className="px-3 py-1 rounded-lg bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-slate-400 text-xs font-semibold">
-                  #{tag}
-                </span>
-              ))}
-            </div>
-          )}
+  const formattedClock = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 
-          {/* Focus History */}
-          {sessions.length > 0 && (
-            <section className="mb-10">
-              <h3 className="text-xs font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500 mb-4">Focus History</h3>
-              <div className="space-y-2">
-                {sessions.map(s => (
-                  <div key={s._id} className="flex items-center gap-3 text-sm">
-                    <span className="w-4 text-center">{s.isPomodoro ? '🍅' : '·'}</span>
-                    <span className="text-slate-400 dark:text-slate-500 text-xs w-36 shrink-0">{formatSessionDate(s.startedAt)}</span>
-                    <span className="font-medium text-slate-700 dark:text-slate-300">{formatDuration(s.durationSeconds)}</span>
-                    <span className={`text-xs px-2 py-0.5 rounded-full ${
-                      s.status === 'completed'
-                        ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/20 dark:text-emerald-400'
-                        : 'bg-slate-100 text-slate-400 dark:bg-neutral-800 dark:text-neutral-500'
-                    }`}>
-                      {s.status}
-                    </span>
-                  </div>
-                ))}
-              </div>
-              <div className="mt-4 pt-4 border-t border-slate-100 dark:border-neutral-800 flex items-center gap-4 text-xs text-slate-400 dark:text-slate-500 font-medium">
-                {sessionPomodoros > 0 && <span>🍅 {sessionPomodoros} pomodoro{sessionPomodoros !== 1 ? 's' : ''}</span>}
-                <span>Total: {formatDuration(totalSessionSeconds)} across {sessions.length} session{sessions.length !== 1 ? 's' : ''}</span>
-              </div>
-            </section>
-          )}
-
-          <footer className="flex items-center gap-3 pt-8 border-t border-slate-100 dark:border-neutral-800">
-            <button
-              onClick={() => onEdit?.(task)}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-50 dark:bg-neutral-900 text-slate-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors font-bold text-sm uppercase tracking-wider"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-              Edit
-            </button>
-            <button
-              onClick={() => { onDelete(task._id); onClose(); }}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-red-50 dark:bg-red-900/10 text-red-600 dark:text-red-400 hover:bg-red-100 transition-colors font-bold text-sm uppercase tracking-wider"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-              Delete
-            </button>
-          </footer>
+  const focusCockpitInner = (
+    <SpotlightCard
+      theme={palette.theme}
+      spotlightColor={
+        isTimerRunning
+          ? `color-mix(in oklab, ${phaseInfo.accent} 28%, transparent)`
+          : 'rgba(79, 141, 255, 0.14)'
+      }
+      intensity={isTimerRunning ? 0.65 : 0.45}
+      spotlightSize={280}
+      className={`!rounded-2xl !p-6 flex flex-col items-center text-center ${
+        isTimerRunning ? '!border-blue-500/40' : ''
+      }`}
+    >
+      {/* Cockpit phase header */}
+      <div className="mb-5 flex w-full items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span
+            className="h-2 w-2 rounded-full"
+            style={{ backgroundColor: phaseInfo.accent }}
+            aria-hidden="true"
+          />
+          <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-3)]">
+            {phaseInfo.label}
+          </span>
         </div>
 
-        {/* Right Side: Focus Timer */}
-        <div className="w-full md:w-80 bg-slate-50 dark:bg-[#0f0f0f] p-8 md:p-12 border-t md:border-t-0 md:border-l border-slate-200 dark:border-neutral-800 flex flex-col items-center justify-center relative">
-          <div className="absolute top-0 left-0 h-1 md:h-full md:w-1 bg-current transition-all duration-1000 ease-linear" style={{ [window.innerWidth > 768 ? 'height' : 'width']: `${progress}%`, color: phaseInfo.bg.replace('bg-', '') }} />
-
-          <div className={`${phaseInfo.color} mb-6 bg-white dark:bg-neutral-800 p-4 rounded-3xl shadow-xl shadow-current/10`}>
-            {isBreak ? (
-              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"></path><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"></path><line x1="6" y1="1" x2="6" y2="4"></line><line x1="10" y1="1" x2="10" y2="4"></line><line x1="14" y1="1" x2="14" y2="4"></line></svg>
-            ) : (
-              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-            )}
-          </div>
-
-          <h4 className="text-[10px] font-black uppercase tracking-[0.3em] text-slate-400 mb-2">{phaseInfo.label}</h4>
-
-          {/* Pomodoro count / dots */}
-          <div className="flex items-center gap-1.5 mb-4">
-            {[1, 2, 3, 4].map(i => (
-              <span key={i} className={`text-lg ${i <= currentCycleCount ? 'grayscale-0 opacity-100' : 'grayscale opacity-30'}`}>
-                🍅
-              </span>
-            ))}
-          </div>
-
-          <div className={`text-6xl font-bold tabular-nums tracking-tighter mb-10 font-mono ${isBreak ? phaseInfo.color : 'text-slate-900 dark:text-white'}`}>
-            {formatTime(displayTimeLeft)}
-          </div>
-
-          <div className="flex flex-col gap-3 w-full">
-            {isBreak ? (
-              <button
-                onClick={skipBreak}
-                className={`w-full py-4 rounded-2xl font-black uppercase tracking-widest text-sm transition-all bg-white dark:bg-neutral-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-neutral-700 hover:bg-slate-50 dark:hover:bg-neutral-700 shadow-sm`}
-              >
-                Skip Break
-              </button>
-            ) : (
-              <button
-                onClick={isActive ? pauseTimer : resumeTimer}
-                className={`w-full py-4 rounded-2xl font-black uppercase tracking-widest text-sm transition-all ${
-                  isActive
-                    ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'
-                    : 'bg-blue-600 text-white shadow-xl shadow-blue-500/20'
-                }`}
-              >
-                {isActive ? 'Pause' : 'Start Focus'}
-              </button>
-            )}
-
-            {!isBreak && (
-              <button
-                onClick={resetTimer}
-                className="w-full py-2 rounded-2xl font-bold uppercase tracking-widest text-xs text-slate-400 dark:text-slate-600 hover:text-slate-600 dark:hover:text-slate-400 transition-all"
-              >
-                Reset
-              </button>
-            )}
-
-            <button
-              onClick={() => { onToggle(task._id); completeTimer(); onClose(); }}
-              className={`w-full py-4 rounded-2xl font-black uppercase tracking-widest text-sm transition-all ${
-                isCompleted
-                  ? 'bg-slate-200 text-slate-400 dark:bg-neutral-800 dark:text-neutral-600 cursor-not-allowed'
-                  : 'bg-emerald-500 text-white shadow-xl shadow-emerald-500/20'
+        {/* Minimal 4-step Pomodoro cycle bars */}
+        <div
+          className="flex items-center gap-1"
+          title={`Pomodoro cycle ${currentCycleCount} of 4`}
+          aria-label={`Pomodoro cycle ${currentCycleCount} of 4`}
+        >
+          {[1, 2, 3, 4].map((step) => (
+            <span
+              key={step}
+              className={`h-1.5 w-3.5 rounded-full ${
+                step <= currentCycleCount
+                  ? 'bg-[var(--to)]'
+                  : isDark
+                    ? 'bg-white/10'
+                    : 'bg-slate-900/12'
               }`}
-              disabled={isCompleted}
-            >
-              {isCompleted ? 'Completed' : 'Finish Task'}
-            </button>
-          </div>
+            />
+          ))}
         </div>
       </div>
-    </div>
+
+      {/* Centered Static Tabular Countdown + Sleek Progress Bar */}
+      <div className="my-2 flex w-full flex-col items-center">
+        <div
+          className={`tnum font-mono text-[54px] leading-none font-bold tracking-tight ${
+            isBreak ? phaseInfo.textClass : 'text-[var(--ink)]'
+          }`}
+        >
+          {formattedClock}
+        </div>
+
+        <span className="mt-2.5 font-mono text-[11px] text-[var(--ink-3)] tnum">
+          {isTimerRunning
+            ? `${progress}% · in progress`
+            : hasElapsed
+              ? `${progress}% · paused`
+              : isBreak
+                ? `${Math.round(phaseInfo.duration / 60)}m recharge`
+                : '25m focus sprint'}
+        </span>
+
+        <div className="mt-4 h-1 w-full overflow-hidden rounded-full bg-white/[0.08] dark:bg-white/[0.08] bg-slate-500/15">
+          <div
+            className="h-full rounded-full"
+            style={{ width: `${progress}%`, backgroundColor: phaseInfo.accent }}
+          />
+        </div>
+      </div>
+
+      {/* Cockpit Controls */}
+      <div className="mt-5 flex w-full flex-col gap-2.5">
+        {isBreak ? (
+          <SpecularButton
+            size="md"
+            radius={14}
+            tint={phaseInfo.accent}
+            tintOpacity={0.22}
+            textColor={palette.ink}
+            lineColor={phaseInfo.accent}
+            onClick={skipBreak}
+            className="w-full font-semibold"
+          >
+            <HugeiconsIcon icon={Coffee01Icon} size={16} strokeWidth={2} />
+            Skip Break
+          </SpecularButton>
+        ) : (
+          <SpecularButton
+            size="md"
+            radius={14}
+            tint={isTimerRunning ? '#f59e0b' : '#4f8dff'}
+            tintOpacity={0.24}
+            textColor={palette.ink}
+            lineColor={isTimerRunning ? '#fbbf24' : '#60a5fa'}
+            onClick={() => (isTimerRunning ? pauseTimer() : resumeTimer(task))}
+            className="w-full font-semibold"
+          >
+            <HugeiconsIcon icon={isTimerRunning ? PauseIcon : PlayIcon} size={16} strokeWidth={2.2} />
+            {isTimerRunning ? 'Pause Focus' : hasElapsed ? 'Resume Focus' : 'Start Focus'}
+          </SpecularButton>
+        )}
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={localCompleted || isDeleted}
+            onClick={() => {
+              if (!localCompleted) onToggle(task._id);
+              completeTimer();
+              onClose();
+            }}
+            className={`flex flex-1 items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold transition ${
+              localCompleted || isDeleted
+                ? 'cursor-not-allowed border border-[var(--line)] bg-[var(--panel-elevated)] text-[var(--ink-3)]'
+                : 'bg-emerald-500 text-black hover:brightness-110 active:scale-[0.98]'
+            }`}
+          >
+            <HugeiconsIcon icon={Tick02Icon} size={15} strokeWidth={2.4} />
+            {localCompleted ? 'Completed' : 'Finish Task'}
+          </button>
+
+          {!isBreak && hasElapsed && (
+            <WarmTooltip content="Reset timer" surfaceColor={palette.tooltipBg} inkColor={palette.tooltipInk}>
+              <button
+                type="button"
+                onClick={resetTimer}
+                aria-label="Reset timer"
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-[var(--line)] bg-[var(--panel-elevated)] text-[var(--ink-3)] transition hover:text-[var(--ink)]"
+              >
+                <HugeiconsIcon icon={RotateLeft01Icon} size={15} strokeWidth={2} />
+              </button>
+            </WarmTooltip>
+          )}
+        </div>
+      </div>
+    </SpotlightCard>
+  );
+
+  return (
+    <BitDialog open={true} onClose={onClose} ariaLabelledBy={titleId} maxWidthClass="max-w-4xl">
+      <div className="flex max-h-[88vh] flex-col overflow-hidden">
+        {/* Top Utility Bar */}
+        <header className="flex shrink-0 items-center justify-between gap-4 border-b border-[var(--line)] px-6 py-3.5 sm:px-8">
+          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+            <StatusMark
+              status={statusMarkValue}
+              size={14}
+              color={priorityMeta.hex}
+              doneColor="#2dd4a0"
+              errorColor="#f43f5e"
+              strike={false}
+            />
+            <span className={`text-xs font-medium ${localCompleted ? 'text-[var(--ink-3)]' : priorityMeta.textClass}`}>
+              {priorityMeta.label} priority
+            </span>
+
+            {task.isLongTerm && (
+              <span className="rounded-md border border-blue-500/25 bg-blue-500/10 px-2 py-0.5 text-[11px] font-medium text-blue-400">
+                Long-term
+              </span>
+            )}
+
+            {isOverdue && (
+              <span className="text-xs font-medium text-rose-400">· Overdue</span>
+            )}
+
+            {isTimerRunning && (
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-400">
+                <span className="live-dot !h-1.5 !w-1.5 text-blue-400" />
+                Focusing
+              </span>
+            )}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1">
+            {!isDeleted && onEdit && (
+              <WarmTooltip content="Edit task" surfaceColor={palette.tooltipBg} inkColor={palette.tooltipInk}>
+                <button
+                  type="button"
+                  onClick={() => onEdit(task)}
+                  aria-label="Edit task"
+                  className="grid h-8 w-8 place-items-center rounded-lg text-[var(--ink-3)] transition hover:bg-white/[0.06] hover:text-[var(--ink)]"
+                >
+                  <HugeiconsIcon icon={Edit02Icon} size={15} strokeWidth={1.9} />
+                </button>
+              </WarmTooltip>
+            )}
+
+            {!isDeleted && !isArchived && onArchive && (
+              <WarmTooltip content="Archive task" surfaceColor={palette.tooltipBg} inkColor={palette.tooltipInk}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onArchive(task._id);
+                    onClose();
+                  }}
+                  aria-label="Archive task"
+                  className="grid h-8 w-8 place-items-center rounded-lg text-[var(--ink-3)] transition hover:bg-amber-500/12 hover:text-amber-400"
+                >
+                  <HugeiconsIcon icon={Archive02Icon} size={15} strokeWidth={1.9} />
+                </button>
+              </WarmTooltip>
+            )}
+
+            <WarmTooltip content="Close" shortcut="Esc" surfaceColor={palette.tooltipBg} inkColor={palette.tooltipInk}>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close task details"
+                className="grid h-8 w-8 place-items-center rounded-lg text-[var(--ink-3)] transition hover:bg-white/[0.06] hover:text-[var(--ink)]"
+              >
+                <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={2} />
+              </button>
+            </WarmTooltip>
+          </div>
+        </header>
+
+        {/* Two-Column Body */}
+        <div className="grid min-h-0 flex-1 overflow-y-auto md:grid-cols-[1fr_328px] md:overflow-hidden">
+          {/* Left: Task Document Canvas */}
+          <div className="flex min-h-0 flex-col justify-between p-6 sm:p-8 md:overflow-y-auto custom-scrollbar">
+            <div>
+              {/* Interactive Title Row */}
+              <div className="mb-4 flex items-start gap-3.5">
+                {!isDeleted && (
+                  <div className="pt-1">
+                    <SpringCheck
+                      label=""
+                      strike="none"
+                      checked={localCompleted}
+                      onChange={handleToggleComplete}
+                      color={palette.ink}
+                      fillColor={priorityMeta.hex}
+                      checkColor="#06070b"
+                      boxSize={22}
+                      boxRadius={7}
+                      ariaLabel={`Mark "${task.title}" as ${localCompleted ? 'pending' : 'completed'}`}
+                      className="!min-h-0 !gap-0"
+                    />
+                  </div>
+                )}
+
+                <h1
+                  id={titleId}
+                  className={`min-w-0 flex-1 break-words text-2xl sm:text-[26px] font-semibold tracking-tight leading-snug ${
+                    localCompleted ? 'line-through text-[var(--ink-3)]' : 'text-[var(--ink)]'
+                  }`}
+                >
+                  {task.title}
+                </h1>
+              </div>
+
+              {/* Compact Metadata Strip */}
+              <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[var(--line)] pb-5 text-xs text-[var(--ink-3)]">
+                <span className={`tnum inline-flex items-center gap-1.5 ${isOverdue ? 'font-medium text-rose-400' : ''}`}>
+                  <HugeiconsIcon icon={Calendar03Icon} size={13} strokeWidth={1.9} />
+                  {task.dueDate ? `Due ${formatDateLabel(String(task.dueDate))}` : 'No due date'}
+                </span>
+
+                {displayFocusSeconds > 0 && (
+                  <span className="tnum inline-flex items-center gap-1.5 text-violet-400">
+                    <HugeiconsIcon icon={Clock01Icon} size={13} strokeWidth={1.9} />
+                    {formatDuration(displayFocusSeconds)} focused
+                    {sessionPomodoros > 0 ? ` · ${sessionPomodoros} pomodoro${sessionPomodoros > 1 ? 's' : ''}` : ''}
+                  </span>
+                )}
+
+                {totalSubtasksCount > 0 && (
+                  <span className="tnum inline-flex items-center gap-1.5">
+                    {completedSubtasksCount}/{totalSubtasksCount} subtasks
+                  </span>
+                )}
+
+                {task.tags && task.tags.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {task.tags.map((tag) => (
+                      <span
+                        key={tag}
+                        className="rounded-md bg-white/[0.05] dark:bg-white/[0.05] bg-slate-500/10 px-2 py-0.5 text-[11px] font-medium text-[var(--ink-2)]"
+                      >
+                        #{tag}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Notes / Description */}
+              {task.description ? (
+                <section className="mb-7">
+                  <div className="rounded-2xl border border-[var(--line)] bg-[var(--panel-elevated)]/45 px-5 py-4">
+                    <div className="prose prose-sm dark:prose-invert max-w-none leading-relaxed text-[var(--ink-2)]">
+                      <ReactMarkdown remarkPlugins={[remarkGfm]}>{task.description}</ReactMarkdown>
+                    </div>
+                  </div>
+                </section>
+              ) : (
+                !isDeleted &&
+                onEdit && (
+                  <button
+                    type="button"
+                    onClick={() => onEdit(task)}
+                    className="mb-7 w-full rounded-2xl border border-dashed border-[var(--line)] px-4 py-3.5 text-left text-xs text-[var(--ink-3)] transition hover:border-[var(--line-strong)] hover:text-[var(--ink-2)]"
+                  >
+                    + Add markdown notes, links, or acceptance criteria...
+                  </button>
+                )
+              )}
+
+              {/* Subtasks Checklist */}
+              {totalSubtasksCount > 0 && (
+                <section className="mb-7">
+                  <div className="mb-2.5 flex items-center justify-between gap-3">
+                    <h2 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-3)]">
+                      Subtasks
+                    </h2>
+                    <span className="tnum font-mono text-[11px] text-[var(--ink-3)]">
+                      {completedSubtasksCount}/{totalSubtasksCount}
+                    </span>
+                  </div>
+
+                  <div className="mb-3 h-[3px] w-full overflow-hidden rounded-full bg-white/[0.08] dark:bg-white/[0.08] bg-slate-500/15">
+                    <div
+                      className={`h-full rounded-full transition-all duration-500 ${
+                        subtaskProgress === 100 ? 'bg-emerald-400' : 'bg-[var(--to)]'
+                      }`}
+                      style={{ width: `${subtaskProgress}%` }}
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    {localSubtasks.map((st, idx) => (
+                      <div
+                        key={st._id ?? idx}
+                        className="rounded-xl px-2.5 py-2 transition hover:bg-[var(--panel-elevated)]/80"
+                      >
+                        <SpringCheck
+                          label={st.title}
+                          checked={st.isCompleted}
+                          disabled={isDeleted}
+                          onChange={() => handleSubtaskToggle(idx)}
+                          color={palette.ink}
+                          fillColor="#2dd4a0"
+                          checkColor="#06070b"
+                          boxSize={18}
+                          boxRadius={6}
+                          fontSize={14}
+                          doneOpacity={0.45}
+                          ariaLabel={`Toggle subtask ${st.title}`}
+                          className="!min-h-0 w-full items-start [&>span:first-child]:mt-0.5"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {/* Focus History */}
+              {sessions.length > 0 && (
+                <section className="mb-4">
+                  <div className="mb-2.5 flex items-center justify-between">
+                    <h2 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-3)]">
+                      Session History
+                    </h2>
+                    <span className="tnum font-mono text-[11px] text-[var(--ink-3)]">
+                      {sessions.length} session{sessions.length > 1 ? 's' : ''} · {formatDuration(totalSessionSeconds)}
+                    </span>
+                  </div>
+                  <AnimatedList
+                    items={historyItems}
+                    theme={palette.theme}
+                    frame={false}
+                    animation="slide"
+                    stagger={0.04}
+                    showGradients={false}
+                    enableArrowNavigation={false}
+                    maxHeight={180}
+                    width="100%"
+                  />
+                </section>
+              )}
+            </div>
+
+            {/* Quiet Bottom Bar */}
+            <footer className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-5">
+              <span className="tnum text-xs text-[var(--ink-3)]">
+                Created {formatDateLabel(task.createdAt)}
+              </span>
+
+              <HoldButton
+                size="sm"
+                radius={12}
+                holdTime={850}
+                backgroundColor={isDark ? 'rgba(244, 63, 94, 0.12)' : 'rgba(244, 63, 94, 0.08)'}
+                fillColor="#f43f5e"
+                textColor="#fb7185"
+                fillTextColor="#ffffff"
+                icon={<HugeiconsIcon icon={Delete02Icon} size={14} strokeWidth={2} />}
+                doneLabel="Deleted"
+                onHold={() => {
+                  onDelete(task._id);
+                  onClose();
+                }}
+              >
+                Hold to Delete
+              </HoldButton>
+            </footer>
+          </div>
+
+          {/* Right: Calm Focus Cockpit */}
+          <aside className="flex flex-col justify-center border-t border-[var(--line)] bg-[var(--bg)]/45 p-6 sm:p-7 md:border-l md:border-t-0">
+            {focusCockpitInner}
+
+            <p className="mt-4 text-center text-[11px] leading-relaxed text-[var(--ink-3)]">
+              Timer continues in the floating pill if you close this modal.
+            </p>
+          </aside>
+        </div>
+      </div>
+    </BitDialog>
   );
 };
 

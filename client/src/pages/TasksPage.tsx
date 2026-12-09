@@ -1,12 +1,39 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useId } from 'react';
+import { HugeiconsIcon } from '@hugeicons/react';
+import {
+  Search01Icon,
+  Cancel01Icon,
+  CheckmarkCircle02Icon,
+  GridViewIcon,
+  Menu01Icon,
+  Target02Icon,
+} from '@hugeicons/core-free-icons';
 import { useTasks } from '../hooks/useTasks';
 import { useTags } from '../hooks/useTags';
+import { useTimer } from '../context/TimerContext';
+import { useBitPalette, useTheme } from '../context/ThemeContext';
 import TaskForm from '../components/TaskForm';
 import TaskList from '../components/TaskList';
+import { type TaskViewMode } from '../components/TaskCard';
 import TaskDetailModal from '../components/TaskDetailModal';
-import { useTimer } from '../context/TimerContext';
-import FloatingTimer from '../components/FloatingTimer';
+import BitDialog from '../components/ui/BitDialog';
+import BlurText from '../components/bits/BlurText';
+import ShinyText from '../components/bits/ShinyText';
+import DecryptedText from '../components/bits/DecryptedText';
+import SpotlightCard from '../components/bits/SpotlightCard';
+import AnimatedList, { type AnimatedListEntry } from '../components/bits/AnimatedList';
+import RubberSegment from '../components/bits/RubberSegment';
+import GlideSelect from '../components/bits/GlideSelect';
+import FuseButton from '../components/bits/FuseButton';
+import CountUp from '../components/bits/CountUp';
 import type { Task, CreateTaskPayload } from '../types/task';
+
+function greetingForHour(hour: number) {
+  if (hour < 5) return 'Up late';
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
+}
 
 const TasksPage = () => {
   const {
@@ -34,9 +61,20 @@ const TasksPage = () => {
   } = useTasks();
 
   const { tags: availableTags } = useTags();
-  const { focusTask, setFocusTask, startTimer, activeTask } = useTimer();
+  const { focusTask, setFocusTask, startTimer } = useTimer();
+  const { isDark } = useTheme();
+  const palette = useBitPalette();
 
   const [editingTask, setEditingTask] = useState<Task | null>(null);
+  const [viewMode, setViewMode] = useState<TaskViewMode>(() => {
+    const stored = localStorage.getItem('tf-task-view');
+    return stored === 'swipe' ? 'swipe' : 'bento';
+  });
+  const editDialogTitleId = useId();
+
+  useEffect(() => {
+    localStorage.setItem('tf-task-view', viewMode);
+  }, [viewMode]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -52,12 +90,12 @@ const TasksPage = () => {
         }
       }
 
+      if (document.querySelector('dialog[open]')) return;
+
       if (e.key === 'n' || e.key === 'N') {
         e.preventDefault();
         const input = document.getElementById('task-title-input');
-        if (input) {
-          input.focus();
-        }
+        input?.focus();
       }
       if (e.key === 'Escape') {
         setEditingTask(null);
@@ -66,7 +104,7 @@ const TasksPage = () => {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [setFocusTask]);
 
   const handleCompleteAll = async () => {
     const pendingVisible = tasks.filter((t) => t.status === 'pending');
@@ -74,209 +112,267 @@ const TasksPage = () => {
     await Promise.all(pendingVisible.map((t) => toggleTask(t._id)));
   };
 
-  const filters = [
-    { key: 'all', label: 'All' },
-    { key: 'pending', label: 'Pending' },
-    { key: 'completed', label: 'Completed' },
-  ];
-
-  const sorts = [
-    { key: '-createdAt', label: 'Newest' },
-    { key: 'createdAt', label: 'Oldest' },
-    { key: '-priority', label: 'Priority' },
-    { key: 'dueDate', label: 'Due Date' },
-  ];
-
+  const pendingTasks = tasks.filter((t) => t.status === 'pending');
   const taskCounts = {
     all: tasks.length,
-    pending: tasks.filter((t) => t.status === 'pending').length,
+    pending: pendingTasks.length,
     completed: tasks.filter((t) => t.status === 'completed').length,
   };
 
+  const now = new Date();
+  const timeText = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+  const dateText = now.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+
+  const statusLine =
+    taskCounts.pending > 0
+      ? `${taskCounts.pending} task${taskCounts.pending === 1 ? '' : 's'} in focus queue · ${taskCounts.completed} done`
+      : `All clear · ${taskCounts.completed} completed`;
+
+  const priorityDot = (p: Task['priority']) =>
+    p === 'high' ? '#f43f5e' : p === 'medium' ? '#ffb347' : '#2dd4a0';
+
+  const upNextItems: AnimatedListEntry[] = pendingTasks.slice(0, 5).map((t) => ({
+    id: t._id,
+    icon: (
+      <span
+        className="h-2.5 w-2.5 rounded-full"
+        style={{ backgroundColor: priorityDot(t.priority), boxShadow: `0 0 10px ${priorityDot(t.priority)}` }}
+      />
+    ),
+    title: t.title,
+    description: t.tags?.length ? t.tags.map((tag) => `#${tag}`).join(' ') : `${t.priority} priority`,
+    meta: t.estimatedMinutes ? `${t.estimatedMinutes}m` : <HugeiconsIcon icon={Target02Icon} size={14} strokeWidth={2} />,
+  }));
+
   return (
-    <div className='animate-in fade-in slide-in-from-bottom-4 duration-500 relative'>
-      <header className='mb-6 lg:mb-8'>
-        <div className='flex items-start justify-between gap-4'>
-          <div>
-            <h2 className='text-2xl sm:text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight'>
-              My Tasks
-            </h2>
-            <p className='text-sm sm:text-base text-slate-500 dark:text-slate-400 mt-1'>
-              <span className='font-medium text-slate-700 dark:text-slate-200'>
-                {taskCounts.pending}
-              </span>{' '}
-              pending ·{' '}
-              <span className='font-medium text-slate-700 dark:text-slate-200'>
-                {taskCounts.completed}
-              </span>{' '}
-              completed
-            </p>
+    <div className="relative">
+      {/* 2-column Hero matching commute-tracker/Hero.tsx */}
+      <section className="mb-10 grid gap-8 lg:grid-cols-[1.15fr_1fr] lg:items-end">
+        <div className="min-w-0">
+          <BlurText
+            text={greetingForHour(now.getHours())}
+            animateBy="words"
+            direction="top"
+            delay={80}
+            className="text-4xl font-semibold tracking-tight text-[var(--ink)] sm:text-6xl"
+          />
+
+          <div className="mt-4 flex items-center gap-3">
+            <span className="live-dot shrink-0 text-[var(--to)]" aria-hidden="true" />
+            <ShinyText
+              text={statusLine}
+              speed={3}
+              color={palette.muted}
+              shineColor={palette.ink}
+              className="text-lg font-medium sm:text-xl"
+            />
           </div>
-          {activeTask ? (
-            <FloatingTimer />
+
+          <div className="mt-5 flex flex-wrap items-center gap-2.5 text-xs text-[var(--ink-3)]">
+            <span className="tnum inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--line)] bg-[var(--panel)] px-3 py-1 backdrop-blur-md">
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--to)]" />
+              <strong className="font-mono text-[var(--ink)]">
+                <CountUp to={taskCounts.pending} duration={0.8} />
+              </strong>{' '}
+              pending
+            </span>
+            <span className="tnum inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--line)] bg-[var(--panel)] px-3 py-1 backdrop-blur-md">
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--office)]" />
+              <strong className="font-mono text-[var(--ink)]">
+                <CountUp to={taskCounts.completed} duration={0.8} />
+              </strong>{' '}
+              done
+            </span>
+            <span className="tnum inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--line)] bg-[var(--panel)] px-3 py-1 font-mono backdrop-blur-md">
+              <span>{dateText}</span>
+              <span>·</span>
+              <DecryptedText text={timeText} animateOn="view" speed={45} maxIterations={10} characters="0123456789:APM " className="text-[var(--ink-2)]" />
+            </span>
+          </div>
+        </div>
+
+        <div className="min-w-0 w-full">
+          <div className="mb-2 text-xs font-medium uppercase tracking-[0.14em] text-[var(--ink-3)]">
+            Up Next · Click to Focus
+          </div>
+          {upNextItems.length > 0 ? (
+            <AnimatedList
+              items={upNextItems}
+              theme={palette.theme}
+              animation="slide"
+              stagger={0.07}
+              showGradients={false}
+              displayScrollbar={false}
+              enableArrowNavigation={false}
+              maxHeight={220}
+              width="100%"
+              className="w-full"
+              accentColor="#4f8dff"
+              onItemSelect={(_, index) => {
+                const target = pendingTasks[index];
+                if (target) {
+                  startTimer(target);
+                  setFocusTask(target);
+                }
+              }}
+            />
           ) : (
-            <div className='text-right shrink-0'>
-              <p className='text-base font-semibold text-slate-700 dark:text-slate-200'>
-                {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
-              </p>
-              <p className='text-sm text-slate-400 dark:text-slate-500 mt-0.5'>
-                {new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
-              </p>
+            <div className="rounded-2xl border border-dashed border-[var(--line)] px-4 py-6 text-sm text-[var(--ink-3)]">
+              Queue empty — add a task below to start focusing.
             </div>
           )}
         </div>
-      </header>
+      </section>
 
       {error && (
-        <div className='mb-6 p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-900/50 rounded-xl flex items-start gap-3 text-red-700 dark:text-red-400'>
-          <svg
-            className='shrink-0 mt-0.5'
-            width='20'
-            height='20'
-            viewBox='0 0 24 24'
-            fill='none'
-            stroke='currentColor'
-            strokeWidth='2'
-            strokeLinecap='round'
-            strokeLinejoin='round'
-          >
-            <circle cx='12' cy='12' r='10'></circle>
-            <line x1='12' y1='8' x2='12' y2='12'></line>
-            <line x1='12' y1='16' x2='12.01' y2='16'></line>
-          </svg>
-          <div>
-            <h3 className='font-bold text-sm'>Failed to load tasks</h3>
-            <p className='text-sm opacity-90 mt-1'>{error}</p>
-          </div>
+        <div role="alert" className="mb-6 rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-400">
+          <p className="font-semibold">Failed to load tasks</p>
+          <p className="mt-1 opacity-90">{error}</p>
         </div>
       )}
 
-      <TaskForm
-        onSubmit={(p) => addTask(p as CreateTaskPayload)}
-        availableTags={availableTags}
-      />
+      <TaskForm onSubmit={(p) => addTask(p as CreateTaskPayload)} availableTags={availableTags} />
 
-      <div className='flex flex-col md:flex-row gap-3 mb-6 bg-white dark:bg-black p-2 rounded-xl border border-slate-200 dark:border-neutral-800 shadow-sm'>
-        <div className='flex-1 flex items-center gap-2 px-3 py-2 bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-lg focus-within:border-blue-400 focus-within:ring-2 focus-within:ring-blue-50 dark:focus-within:ring-blue-900/30 transition-colors'>
-          <svg
-            className='text-slate-400 shrink-0'
-            width='16'
-            height='16'
-            viewBox='0 0 16 16'
-            fill='none'
-            stroke='currentColor'
-            strokeWidth='2'
-          >
-            <circle cx='7' cy='7' r='5' />
-            <path d='M11 11l3 3' strokeLinecap='round' />
-          </svg>
-          <input
-            type='text'
-            className='flex-1 bg-transparent border-none outline-none text-sm text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 min-w-[150px]'
-            placeholder='Search tasks...'
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
+      {/* Filter, View Switcher & Search Toolbar */}
+      <SpotlightCard
+        theme={palette.theme}
+        spotlightColor="rgba(79, 141, 255, 0.16)"
+        intensity={0.6}
+        className="mb-5 !rounded-2xl !p-3 !overflow-visible z-20"
+      >
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
+          <search className="flex flex-1 items-center gap-2.5 rounded-xl border border-[var(--line)] bg-[var(--panel-elevated)] px-3 py-2 focus-within:border-[var(--to)]">
+            <HugeiconsIcon icon={Search01Icon} size={15} strokeWidth={2} className="shrink-0 text-[var(--ink-3)]" />
+            <input
+              type="search"
+              aria-label="Search tasks"
+              className="w-full min-w-[140px] border-none bg-transparent text-sm text-[var(--ink)] placeholder:text-[var(--ink-3)] outline-none"
+              placeholder="Search tasks…"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </search>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <RubberSegment
+              items={[
+                { value: 'all', label: filter === 'all' ? `All (${taskCounts.all})` : 'All' },
+                { value: 'pending', label: filter !== 'completed' ? `Pending (${taskCounts.pending})` : 'Pending' },
+                { value: 'completed', label: filter !== 'pending' ? `Done (${taskCounts.completed})` : 'Done' },
+              ]}
+              value={filter}
+              onChange={(v) => setFilter(v)}
+              size="sm"
+              trackColor={palette.track}
+              thumbColor={palette.thumb}
+              textColor={palette.muted}
+              activeTextColor={palette.activeInk}
+              aria-label="Filter tasks by status"
+            />
+
+            <RubberSegment
+              items={[
+                { value: 'bento', label: 'Bento', icon: <HugeiconsIcon icon={GridViewIcon} size={13} strokeWidth={2} /> },
+                { value: 'swipe', label: 'Swipe', icon: <HugeiconsIcon icon={Menu01Icon} size={13} strokeWidth={2} /> },
+              ]}
+              value={viewMode}
+              onChange={(v) => setViewMode(v as TaskViewMode)}
+              size="sm"
+              trackColor={palette.track}
+              thumbColor={palette.thumb}
+              textColor={palette.muted}
+              activeTextColor={palette.activeInk}
+              aria-label="Switch task view layout"
+            />
+
+            <GlideSelect
+              options={[
+                { value: 'all', label: 'Any Priority' },
+                { value: 'high', label: 'High Priority' },
+                { value: 'medium', label: 'Medium Priority' },
+                { value: 'low', label: 'Low Priority' },
+              ]}
+              value={activePriority}
+              onChange={(v) => setActivePriority(v)}
+              surfaceColor={palette.surface}
+              highlightColor={palette.highlight}
+              textColor={palette.ink}
+              accentColor="#4f8dff"
+              size="sm"
+              menuWidth={160}
+              ariaLabel="Filter by priority"
+            />
+
+            <GlideSelect
+              options={[
+                { value: '-createdAt', label: 'Newest' },
+                { value: 'createdAt', label: 'Oldest' },
+                { value: '-priority', label: 'Priority' },
+                { value: 'dueDate', label: 'Due Date' },
+              ]}
+              value={sortBy}
+              onChange={(v) => setSortBy(v)}
+              surfaceColor={palette.surface}
+              highlightColor={palette.highlight}
+              textColor={palette.ink}
+              accentColor="#4f8dff"
+              size="sm"
+              menuWidth={150}
+              align="right"
+              ariaLabel="Sort tasks"
+            />
+
+            {taskCounts.pending > 0 && (
+              <FuseButton
+                label="Complete All"
+                undoLabel="Cancel"
+                doneLabel="Done"
+                icon={<HugeiconsIcon icon={CheckmarkCircle02Icon} size={14} strokeWidth={2} />}
+                size="sm"
+                radius={10}
+                undoWindow={2200}
+                commitOn="fuseEnd"
+                color={isDark ? '#6ee7b7' : '#065f46'}
+                background={isDark ? 'rgba(16, 185, 129, 0.14)' : 'rgba(16, 185, 129, 0.12)'}
+                fuseColor="#2dd4a0"
+                onCommit={() => {
+                  void handleCompleteAll();
+                }}
+              />
+            )}
+          </div>
         </div>
+      </SpotlightCard>
 
-        <div className='flex gap-1 bg-slate-100 dark:bg-neutral-900 p-1 rounded-lg overflow-x-auto hide-scrollbar'>
-          {filters.map((f) => (
-            <button
-              key={f.key}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium transition-all whitespace-nowrap ${
-                filter === f.key
-                  ? 'bg-white dark:bg-neutral-800 text-blue-700 dark:text-blue-400 shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-200/50 dark:hover:bg-neutral-800'
-              }`}
-              onClick={() => setFilter(f.key)}
-            >
-              {f.label}
-              <span
-                className={`text-[10px] px-1.5 py-0.5 rounded-full ${
-                  filter === f.key
-                    ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400'
-                    : 'bg-slate-200 text-slate-500 dark:bg-neutral-800 dark:text-slate-400'
-                }`}
-              >
-                {taskCounts[f.key as keyof typeof taskCounts]}
-              </span>
-            </button>
-          ))}
-        </div>
-
-        <button
-          onClick={handleCompleteAll}
-          disabled={tasks.filter((t) => t.status === 'pending').length === 0}
-          className='hidden md:flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium transition-all whitespace-nowrap bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 disabled:opacity-50 disabled:cursor-not-allowed'
-          title='Complete all visible pending tasks'
-        >
-          <svg
-            width='16'
-            height='16'
-            viewBox='0 0 24 24'
-            fill='none'
-            stroke='currentColor'
-            strokeWidth='2'
-            strokeLinecap='round'
-            strokeLinejoin='round'
-          >
-            <path d='M22 11.08V12a10 10 0 1 1-5.93-9.14'></path>
-            <polyline points='22 4 12 14.01 9 11.01'></polyline>
-          </svg>
-          <span className='hidden lg:inline'>Complete All</span>
-        </button>
-
-        <select
-          className='bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-lg px-3 py-2 text-sm text-slate-700 dark:text-slate-300 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-50 dark:focus:ring-blue-900/30 min-w-[120px] cursor-pointer'
-          value={activePriority}
-          onChange={(e) => setActivePriority(e.target.value)}
-        >
-          <option value='all'>Any Priority</option>
-          <option value='high'>High Priority</option>
-          <option value='medium'>Medium Priority</option>
-          <option value='low'>Low Priority</option>
-        </select>
-
-        <select
-          className='bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-lg px-3 py-2 text-sm text-slate-700 dark:text-slate-300 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-50 dark:focus:ring-blue-900/30 min-w-[120px] cursor-pointer'
-          value={sortBy}
-          onChange={(e) => setSortBy(e.target.value)}
-        >
-          {sorts.map((s) => (
-            <option key={s.key} value={s.key}>
-              {s.label}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {/* Tag filter pills */}
+      {/* Tag filter chips */}
       {allTags.length > 0 && (
-        <div className='flex items-center gap-2 mb-6 overflow-x-auto pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 hide-scrollbar'>
-          <span className='text-xs font-semibold text-slate-400 uppercase tracking-wider shrink-0'>
-            Tags:
+        <div className="mb-6 flex items-center gap-2 overflow-x-auto pb-1 hide-scrollbar">
+          <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-3)]">
+            Tags
           </span>
           <button
-            className={`shrink-0 px-3 py-1 rounded-full border text-xs font-medium transition-colors ${
-              activeTag === 'all'
-                ? 'bg-indigo-50 border-indigo-200 text-indigo-700 dark:bg-indigo-900/30 dark:border-indigo-800/50 dark:text-indigo-400'
-                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50 dark:bg-black dark:border-neutral-800 dark:text-slate-400 dark:hover:bg-neutral-900'
-            }`}
+            type="button"
             onClick={() => setActiveTag('all')}
+            className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition ${
+              activeTag === 'all'
+                ? 'border-[var(--to)] bg-blue-500/15 text-[var(--to)]'
+                : 'border-[var(--line)] bg-[var(--panel)] text-[var(--ink-3)] hover:text-[var(--ink)]'
+            }`}
           >
             All
           </button>
           {allTags.map((tag) => (
             <button
               key={tag}
-              className={`shrink-0 px-3 py-1 rounded-full border text-xs font-medium transition-colors ${
-                activeTag === tag
-                  ? 'bg-indigo-50 border-indigo-200 text-indigo-700 dark:bg-indigo-900/30 dark:border-indigo-800/50 dark:text-indigo-400'
-                  : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50 dark:bg-black dark:border-neutral-800 dark:text-slate-400 dark:hover:bg-neutral-900'
-              }`}
+              type="button"
               onClick={() => setActiveTag(tag)}
+              className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition ${
+                activeTag === tag
+                  ? 'border-[var(--to)] bg-blue-500/15 text-[var(--to)]'
+                  : 'border-[var(--line)] bg-[var(--panel)] text-[var(--ink-3)] hover:text-[var(--ink)]'
+              }`}
             >
-              {tag}
+              #{tag}
             </button>
           ))}
         </div>
@@ -285,40 +381,41 @@ const TasksPage = () => {
       <TaskList
         tasks={tasks}
         loading={loading}
+        viewMode={viewMode}
         onToggle={toggleTask}
         onDelete={removeTask}
         onArchive={archiveTask}
         onDuplicate={duplicateTask}
         onEdit={(task) => setEditingTask(task)}
         onToggleSubtask={toggleSubtask}
-        onFocusStart={(task) => { startTimer(task); setFocusTask(task); }}
+        onFocusStart={(task) => {
+          startTimer(task);
+          setFocusTask(task);
+        }}
       />
 
-      {editingTask && (
-        <div className='fixed inset-0 bg-slate-800/20 dark:bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4'>
-          <div className='bg-white dark:bg-[#0a0a0a] rounded-xl shadow-xl border dark:border-neutral-800 max-w-2xl w-full max-h-[90vh] overflow-y-auto'>
-            <div className='p-4 border-b border-slate-100 dark:border-neutral-800 flex justify-between items-center sticky top-0 bg-white dark:bg-[#0a0a0a] z-10'>
-              <h3 className='font-bold text-slate-800 dark:text-slate-100'>Edit Task</h3>
+      <BitDialog
+        open={!!editingTask}
+        onClose={() => setEditingTask(null)}
+        ariaLabelledBy={editDialogTitleId}
+        maxWidthClass="max-w-2xl"
+      >
+        {editingTask && (
+          <div className="flex max-h-[90vh] flex-col overflow-hidden">
+            <div className="flex items-center justify-between border-b border-[var(--line)] px-6 py-4">
+              <h1 id={editDialogTitleId} className="text-base font-semibold text-[var(--ink)]">
+                Edit Task
+              </h1>
               <button
+                type="button"
                 onClick={() => setEditingTask(null)}
-                className='text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 bg-slate-100 dark:bg-neutral-800 hover:bg-slate-200 dark:hover:bg-neutral-700 rounded-lg p-1.5 transition-colors'
+                aria-label="Close edit task dialog"
+                className="grid h-8 w-8 place-items-center rounded-full border border-[var(--line)] bg-[var(--panel-elevated)] text-[var(--ink-3)] hover:text-[var(--ink)]"
               >
-                <svg
-                  width='20'
-                  height='20'
-                  viewBox='0 0 24 24'
-                  fill='none'
-                  stroke='currentColor'
-                  strokeWidth='2'
-                  strokeLinecap='round'
-                  strokeLinejoin='round'
-                >
-                  <line x1='18' y1='6' x2='6' y2='18'></line>
-                  <line x1='6' y1='6' x2='18' y2='18'></line>
-                </svg>
+                <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={2} />
               </button>
             </div>
-            <div className='p-4'>
+            <div className="overflow-y-auto p-6 custom-scrollbar">
               <TaskForm
                 key={editingTask._id}
                 initialData={editingTask}
@@ -331,12 +428,12 @@ const TasksPage = () => {
               />
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </BitDialog>
 
       {focusTask && (
         <TaskDetailModal
-          task={focusTask}
+          task={tasks.find((t) => t._id === focusTask._id) ?? focusTask}
           onClose={() => setFocusTask(null)}
           onToggle={toggleTask}
           onToggleSubtask={toggleSubtask}

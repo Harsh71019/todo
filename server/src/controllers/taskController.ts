@@ -41,13 +41,19 @@ export const getAllTasks = async (req: Request, res: Response, next: NextFunctio
       // view === 'active'
       filter.isDeleted = false;
       filter.isArchived = { $ne: true };
-      filter.$or = [
-        { status: 'pending' },
-        { completedAt: { $gte: startOfToday } },
-      ];
+      if (status === 'pending') {
+        filter.status = 'pending';
+      } else if (status === 'completed') {
+        filter.status = 'completed';
+        filter.completedAt = { $gte: startOfToday };
+      } else {
+        filter.$or = [
+          { status: 'pending' },
+          { completedAt: { $gte: startOfToday } },
+        ];
+      }
     }
 
-    // Only apply status filter when it won't conflict with the active-view $or
     if (status && (status === 'pending' || status === 'completed') && view !== 'active') {
       filter.status = status;
     }

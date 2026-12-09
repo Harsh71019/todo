@@ -1,12 +1,26 @@
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { login } from '../services/authApi';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { ViewIcon, ViewOffIcon } from '@hugeicons/core-free-icons';
 import toast from 'react-hot-toast';
+import { login } from '../services/authApi';
+import Aurora from '../components/bits/Aurora';
+import ClickSpark from '../components/bits/ClickSpark';
+import SpotlightCard from '../components/bits/SpotlightCard';
+import BlurText from '../components/bits/BlurText';
+import GradientText from '../components/bits/GradientText';
+import SpecularButton from '../components/bits/SpecularButton';
+import { useBitPalette, useTheme } from '../context/ThemeContext';
 
 const LoginPage = () => {
   const navigate = useNavigate();
+  const { isDark } = useTheme();
+  const palette = useBitPalette();
+  const emailId = useId();
+  const passwordId = useId();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: FormEvent) => {
@@ -15,73 +29,136 @@ const LoginPage = () => {
     try {
       await login(email, password);
       navigate('/tasks', { replace: true });
-    } catch (err: any) {
-      toast.error(err?.response?.data?.error ?? 'Invalid email or password');
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
+      toast.error(msg ?? 'Invalid email or password');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-black px-4">
-      <div className="w-full max-w-sm">
-        <div className="flex items-center gap-3 mb-8 justify-center">
-          <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 shadow-sm shadow-indigo-200">
-            <svg width="20" height="20" viewBox="0 0 28 28" fill="none">
-              <path d="M8 14.5L12 18.5L20 10.5" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </div>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">Taskflow</h1>
+    <ClickSpark sparkColor={['#4f8dff', '#2dd4a0', '#a78bfa']} sparkCount={10} sparkRadius={24} shape="star" className="min-h-screen">
+      <div className="relative flex min-h-screen items-center justify-center px-4 py-12 overflow-hidden">
+        <div className="pointer-events-none fixed inset-0 -z-10 opacity-70" aria-hidden="true">
+          <Aurora
+            colorStops={['#2b4cff', '#13d1a0', '#7b4dff']}
+            amplitude={1}
+            blend={0.6}
+            speed={0.45}
+            lightMode={!isDark}
+          />
+          <div
+            className="absolute inset-0"
+            style={{
+              background: isDark
+                ? 'radial-gradient(circle at 50% 45%, transparent 0%, rgba(6,7,11,0.85) 80%)'
+                : 'radial-gradient(circle at 50% 45%, transparent 0%, rgba(246,247,251,0.9) 80%)',
+            }}
+          />
         </div>
 
-        <div className="bg-white dark:bg-neutral-900 rounded-2xl border border-slate-200 dark:border-neutral-800 p-8 shadow-sm">
-          <h2 className="text-xl font-semibold text-slate-800 dark:text-slate-100 mb-1">Welcome back</h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">Sign in to your account</p>
-
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-            <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Email</label>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={e => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                className="w-full px-3 py-2.5 rounded-lg border border-slate-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-slate-800 dark:text-slate-100 placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Password</label>
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={e => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full px-3 py-2.5 rounded-lg border border-slate-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-slate-800 dark:text-slate-100 placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="mt-1 w-full py-2.5 rounded-lg bg-gradient-to-r from-blue-500 to-indigo-600 text-white text-sm font-semibold hover:opacity-90 transition disabled:opacity-60 flex items-center justify-center gap-2"
+        <div className="w-full max-w-md">
+          <div className="mb-8 text-center">
+            <GradientText
+              colors={['#9fc2ff', '#5eead4', '#c4b5fd', '#9fc2ff']}
+              animationSpeed={6}
+              className="text-sm font-semibold tracking-[0.22em] uppercase"
             >
-              {loading && <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />}
-              {loading ? 'Signing in...' : 'Sign in'}
-            </button>
-          </form>
+              taskflow.log
+            </GradientText>
+            <BlurText
+              text="Welcome back"
+              animateBy="words"
+              direction="top"
+              delay={70}
+              className="mt-3 justify-center text-4xl font-semibold tracking-tight text-[var(--ink)]"
+            />
+            <p className="mt-2 text-sm text-[var(--ink-3)]">
+              Sign in to continue your focus flow
+            </p>
+          </div>
 
-          <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
-            Don't have an account?{' '}
-            <Link to="/signup" className="text-blue-600 dark:text-blue-400 font-medium hover:underline">
-              Sign up
-            </Link>
-          </p>
+          <SpotlightCard
+            theme={palette.theme}
+            spotlightColor="rgba(79, 141, 255, 0.28)"
+            intensity={0.85}
+            className="!rounded-3xl !p-7 sm:!p-8"
+          >
+            <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+              <div>
+                <label htmlFor={emailId} className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[var(--ink-3)]">
+                  Email
+                </label>
+                <input
+                  id={emailId}
+                  name="email"
+                  type="email"
+                  required
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  className="w-full rounded-xl border border-[var(--line)] bg-[var(--panel-elevated)] px-3.5 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--ink-3)] outline-none transition focus:border-[var(--to)]"
+                />
+              </div>
+
+              <div>
+                <label htmlFor={passwordId} className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[var(--ink-3)]">
+                  Password
+                </label>
+                <div className="relative">
+                  <input
+                    id={passwordId}
+                    name="password"
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter your password"
+                    className="w-full rounded-xl border border-[var(--line)] bg-[var(--panel-elevated)] px-3.5 py-2.5 pr-10 text-sm text-[var(--ink)] placeholder:text-[var(--ink-3)] outline-none transition focus:border-[var(--to)]"
+                  />
+                  <button
+                    type="button"
+                    aria-pressed={showPassword}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1 text-[var(--ink-3)] transition hover:text-[var(--ink)]"
+                  >
+                    <HugeiconsIcon icon={showPassword ? ViewOffIcon : ViewIcon} size={17} strokeWidth={1.8} />
+                  </button>
+                </div>
+              </div>
+
+              <SpecularButton
+                type="submit"
+                disabled={loading}
+                size="md"
+                radius={14}
+                tint="#4f8dff"
+                tintOpacity={0.28}
+                textColor={palette.ink}
+                lineColor="#60a5fa"
+                className="mt-1 w-full font-semibold"
+              >
+                {loading ? 'Signing in…' : 'Sign in'}
+              </SpecularButton>
+            </form>
+
+            <p className="mt-6 text-center text-sm text-[var(--ink-3)]">
+              Don&apos;t have an account?{' '}
+              <Link to="/signup" className="font-medium text-[var(--to)] hover:underline">
+                Create one
+              </Link>
+            </p>
+          </SpotlightCard>
         </div>
       </div>
-    </div>
+    </ClickSpark>
   );
 };
 

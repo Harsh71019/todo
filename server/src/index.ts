@@ -62,9 +62,12 @@ app.use(
 app.use(express.json({ limit: '10kb' }));
 app.use(cookieParser());
 
+const isDev = process.env.NODE_ENV !== 'production';
+
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 200,
+  skip: () => isDev,
   message: {
     success: false,
     error: 'Too many requests from this IP, please try again later.',
@@ -76,6 +79,7 @@ const limiter = rateLimit({
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 20,
+  skip: (req) => isDev || req.path === '/me',
   message: {
     success: false,
     error: 'Too many auth attempts, please try again later.',

@@ -1,13 +1,20 @@
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import DecryptedText from './bits/DecryptedText';
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { user, isPending } = useAuth();
 
   if (isPending) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-black">
-        <div className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
+      <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-[var(--bg)] text-[var(--ink)]">
+        <span className="live-dot text-[var(--to)]" />
+        <DecryptedText
+          text="Authenticating session…"
+          animateOn="view"
+          speed={40}
+          className="text-xs font-mono uppercase tracking-[0.2em] text-[var(--ink-3)]"
+        />
       </div>
     );
   }

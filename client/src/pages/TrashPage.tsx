@@ -1,7 +1,13 @@
 import { useState } from 'react';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { Search01Icon } from '@hugeicons/core-free-icons';
 import { useTasks } from '../hooks/useTasks';
+import { useBitPalette } from '../context/ThemeContext';
 import TaskList from '../components/TaskList';
 import TaskDetailModal from '../components/TaskDetailModal';
+import BlurText from '../components/bits/BlurText';
+import ShinyText from '../components/bits/ShinyText';
+import SpotlightCard from '../components/bits/SpotlightCard';
 import type { Task } from '../types/task';
 
 const TrashPage = () => {
@@ -16,40 +22,55 @@ const TrashPage = () => {
     toggleSubtask,
   } = useTasks('trash');
 
+  const palette = useBitPalette();
   const [focusTask, setFocusTask] = useState<Task | null>(null);
 
   return (
-    <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 relative">
-      <header className="mb-6 lg:mb-8">
-        <div>
-          <h2 className="text-2xl sm:text-3xl font-bold text-red-800 tracking-tight">Trash</h2>
-          <p className="text-sm sm:text-base text-red-600/70 mt-1">
-            Deleted tasks stay here until permanently removed.
-          </p>
+    <div className="relative">
+      <header className="mb-8">
+        <BlurText
+          text="Trash"
+          animateBy="words"
+          direction="top"
+          delay={70}
+          className="text-4xl font-semibold tracking-tight text-rose-400 sm:text-5xl"
+        />
+        <div className="mt-3 flex items-center gap-3">
+          <span className="live-dot text-[var(--blocked)]" aria-hidden="true" />
+          <ShinyText
+            text="Deleted tasks stay here until you hold to purge forever"
+            speed={3}
+            color={palette.muted}
+            shineColor="#fb7185"
+            className="text-base font-medium"
+          />
         </div>
       </header>
 
-      <div className="flex flex-col md:flex-row gap-3 mb-6 bg-red-50 p-2 rounded-xl border border-red-100 shadow-sm">
-        <div className="flex-1 flex items-center gap-2 px-3 py-2 bg-white border border-red-200 rounded-lg focus-within:border-red-400 focus-within:ring-2 focus-within:ring-red-50 transition-colors">
-          <svg className="text-red-400 shrink-0" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2">
-            <circle cx="7" cy="7" r="5" />
-            <path d="M11 11l3 3" strokeLinecap="round" />
-          </svg>
+      <SpotlightCard
+        theme={palette.theme}
+        spotlightColor="rgba(244, 63, 94, 0.2)"
+        intensity={0.6}
+        className="mb-6 !rounded-2xl !p-3"
+      >
+        <search className="flex items-center gap-2.5 rounded-xl border border-rose-500/25 bg-[var(--panel-elevated)] px-3 py-2 focus-within:border-rose-400">
+          <HugeiconsIcon icon={Search01Icon} size={15} strokeWidth={2} className="shrink-0 text-rose-400" />
           <input
-            type="text"
-            className="flex-1 bg-transparent border-none outline-none text-sm text-red-900 placeholder-red-400 min-w-[150px]"
-            placeholder="Search trash..."
+            type="search"
+            aria-label="Search trash"
+            className="w-full border-none bg-transparent text-sm text-[var(--ink)] placeholder:text-[var(--ink-3)] outline-none"
+            placeholder="Search deleted tasks…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
-        </div>
-      </div>
+        </search>
+      </SpotlightCard>
 
       <TaskList
         tasks={tasks}
         loading={loading}
         onToggle={toggleTask}
-        onDelete={() => {}} // Used permanentlyDelete instead
+        onDelete={() => {}}
         onRestore={restoreTask}
         onPermanentDelete={permanentlyDeleteTask}
         onToggleSubtask={toggleSubtask}
@@ -58,7 +79,7 @@ const TrashPage = () => {
 
       {focusTask && (
         <TaskDetailModal
-          task={focusTask}
+          task={tasks.find((t) => t._id === focusTask._id) ?? focusTask}
           onClose={() => setFocusTask(null)}
           onToggle={toggleTask}
           onToggleSubtask={toggleSubtask}

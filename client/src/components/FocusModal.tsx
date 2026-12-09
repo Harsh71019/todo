@@ -1,5 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useId } from 'react';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { Cancel01Icon, Clock01Icon, Tick02Icon } from '@hugeicons/core-free-icons';
 import type { Task } from '../types/task';
+import BitDialog from './ui/BitDialog';
+import Counter from './bits/Counter';
+import SloshGauge from './bits/SloshGauge';
+import SpecularButton from './bits/SpecularButton';
+import { useBitPalette, useTheme } from '../context/ThemeContext';
 
 interface FocusModalProps {
   task: Task;
@@ -8,95 +15,105 @@ interface FocusModalProps {
 }
 
 const FocusModal = ({ task, onClose, onComplete }: FocusModalProps) => {
-  const [timeLeft, setTimeLeft] = useState(25 * 60); // 25 minutes in seconds
+  const titleId = useId();
+  const { isDark } = useTheme();
+  const palette = useBitPalette();
+  const [timeLeft, setTimeLeft] = useState(25 * 60);
   const [isActive, setIsActive] = useState(false);
 
   useEffect(() => {
     let interval: number | undefined;
-
     if (isActive) {
       interval = window.setInterval(() => {
-        setTimeLeft((prevTime) => {
-          if (prevTime <= 1) {
+        setTimeLeft((prev) => {
+          if (prev <= 1) {
             clearInterval(interval);
             setIsActive(false);
-            // Play a sound or show a notification ideally
             return 0;
           }
-          return prevTime - 1;
+          return prev - 1;
         });
       }, 1000);
     }
-
     return () => {
       if (interval) clearInterval(interval);
     };
   }, [isActive]);
 
-  const toggleTimer = () => {
-    setIsActive(!isActive);
-  };
-
-  const formatTime = (seconds: number) => {
-    const m = Math.floor(seconds / 60);
-    const s = seconds % 60;
-    return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
-  };
-
-  const progress = ((25 * 60 - timeLeft) / (25 * 60)) * 100;
+  const mins = Math.floor(timeLeft / 60);
+  const secs = timeLeft % 60;
+  const progress = Math.round(((25 * 60 - timeLeft) / (25 * 60)) * 100);
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/80 dark:bg-black/80 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-      <div className="bg-white dark:bg-[#0a0a0a] dark:border dark:border-neutral-800 rounded-3xl shadow-2xl max-w-md w-full p-8 flex flex-col items-center relative overflow-hidden">
-        {/* Progress Background */}
-        <div 
-          className="absolute bottom-0 left-0 h-2 bg-blue-500 transition-all duration-1000 ease-linear"
-          style={{ width: `${progress}%` }}
-        />
-
-        <button 
+    <BitDialog open={true} onClose={onClose} ariaLabelledBy={titleId} maxWidthClass="max-w-md">
+      <div className="relative flex flex-col items-center p-8 text-center">
+        <button
+          type="button"
           onClick={onClose}
-          className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 bg-slate-100 dark:bg-neutral-800 hover:bg-slate-200 dark:hover:bg-neutral-700 p-2 rounded-full transition-colors"
+          aria-label="Close focus mode"
+          className="absolute right-4 top-4 grid h-9 w-9 place-items-center rounded-full border border-[var(--line)] bg-[var(--panel-elevated)] text-[var(--ink-3)] hover:text-[var(--ink)]"
         >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          <HugeiconsIcon icon={Cancel01Icon} size={18} strokeWidth={2} />
         </button>
 
-        <div className="text-blue-500 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 p-3 rounded-2xl mb-6">
-          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+        <div className="mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-blue-500/15 text-blue-400">
+          <HugeiconsIcon icon={Clock01Icon} size={24} strokeWidth={2} />
         </div>
 
-        <h2 className="text-sm font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500 mb-2">Focus Mode</h2>
-        <p className="text-xl font-semibold text-slate-800 dark:text-slate-100 text-center mb-8">{task.title}</p>
+        <span className="mb-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--ink-3)]">
+          Focus Mode
+        </span>
+        <h1 id={titleId} className="mb-6 text-xl font-semibold text-[var(--ink)]">
+          {task.title}
+        </h1>
 
-        <div className="text-7xl font-bold text-slate-900 dark:text-slate-50 tracking-tighter mb-8 font-mono tabular-nums">
-          {formatTime(timeLeft)}
+        <div className="mb-8 flex items-center gap-5">
+          <SloshGauge
+            value={progress}
+            interactive={false}
+            showValue={false}
+            liquidColor="#4f8dff"
+            glassColor={isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.06)'}
+            width={40}
+            height={84}
+            radius={14}
+            ticks={0}
+          />
+          <div className="flex items-center font-mono text-6xl font-bold tnum text-[var(--ink)]">
+            <Counter value={mins} minDigits={2} fontSize={56} fontWeight={700} textColor="currentColor" gap={0} padding={0} fade={4} />
+            <span className="mx-0.5">:</span>
+            <Counter value={secs} minDigits={2} fontSize={56} fontWeight={700} textColor="currentColor" gap={0} padding={0} fade={4} />
+          </div>
         </div>
 
-        <div className="flex items-center gap-4 w-full">
-          <button
-            onClick={toggleTimer}
-            className={`flex-1 py-4 rounded-xl font-bold text-lg transition-all ${
-              isActive 
-                ? 'bg-amber-100 text-amber-700 hover:bg-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:hover:bg-amber-900/50' 
-                : 'bg-blue-600 text-white hover:bg-blue-700 shadow-md shadow-blue-200 dark:shadow-none'
-            }`}
+        <div className="flex w-full items-center gap-3">
+          <SpecularButton
+            size="md"
+            radius={16}
+            tint={isActive ? '#f59e0b' : '#4f8dff'}
+            tintOpacity={0.25}
+            textColor={palette.ink}
+            lineColor={isActive ? '#fbbf24' : '#60a5fa'}
+            onClick={() => setIsActive((v) => !v)}
+            className="flex-1 font-semibold"
           >
             {isActive ? 'Pause' : 'Start Focus'}
-          </button>
+          </SpecularButton>
 
           <button
+            type="button"
             onClick={() => {
               onComplete();
               onClose();
             }}
-            className="flex-1 py-4 rounded-xl font-bold text-lg bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:hover:bg-emerald-900/50 transition-all flex items-center justify-center gap-2"
+            className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-emerald-500 py-3.5 text-sm font-semibold text-black transition hover:brightness-110"
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            <HugeiconsIcon icon={Tick02Icon} size={16} strokeWidth={2.4} />
             Done
           </button>
         </div>
       </div>
-    </div>
+    </BitDialog>
   );
 };
 
