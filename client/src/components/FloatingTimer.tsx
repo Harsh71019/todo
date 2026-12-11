@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { PauseIcon, PlayIcon, Cancel01Icon } from '@hugeicons/core-free-icons';
 import { useBitPalette } from '../context/ThemeContext';
+import StarBorder from './bits/StarBorder';
 
 const FloatingTimer = () => {
   const {
@@ -41,14 +42,8 @@ const FloatingTimer = () => {
         ? { color: '#9b7bff', text: 'text-violet-400', label: 'Long Break' }
         : { color: '#4f8dff', text: 'text-blue-400', label: '' };
 
-  return (
-    <div
-      className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 backdrop-blur-md transition-colors ${
-        isActive
-          ? 'border-blue-500/40 bg-[var(--panel-solid)]'
-          : 'border-[var(--line)] bg-[var(--panel)]'
-      }`}
-    >
+  const pillInner = (
+    <>
       <span
         className={isActive ? 'live-dot' : 'h-2 w-2 rounded-full'}
         style={{
@@ -81,7 +76,7 @@ const FloatingTimer = () => {
         <button
           type="button"
           onClick={skipBreak}
-          className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/10 text-[var(--ink-2)] hover:text-[var(--ink)] transition"
+          className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[var(--chip-bg)] text-[var(--ink-2)] hover:text-[var(--ink)] transition"
         >
           Skip
         </button>
@@ -100,10 +95,37 @@ const FloatingTimer = () => {
         type="button"
         onClick={stopTimer}
         aria-label="Stop focus timer"
-        className="p-1 rounded-full text-[var(--ink-3)] hover:text-rose-400 transition"
+        className="p-1 rounded-full text-[var(--ink-3)] hover:text-rose-500 dark:hover:text-rose-400 transition"
       >
         <HugeiconsIcon icon={Cancel01Icon} size={13} strokeWidth={2.2} />
       </button>
+    </>
+  );
+
+  if (isActive) {
+    return (
+      <StarBorder
+        as="div"
+        theme={palette.theme}
+        color={phaseMeta.color}
+        trailColor={phaseMeta.color}
+        backgroundColor={palette.surface}
+        textColor={palette.ink}
+        radius={999}
+        duration={4.2}
+        stars={1}
+        glow={0.9}
+        hover="brighten"
+        className="!inline-flex !items-center !gap-2 !px-3 !py-1.5"
+      >
+        {pillInner}
+      </StarBorder>
+    );
+  }
+
+  return (
+    <div className="inline-flex items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--panel)] px-3 py-1.5 backdrop-blur-md transition-colors">
+      {pillInner}
     </div>
   );
 };

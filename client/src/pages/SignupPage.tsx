@@ -1,7 +1,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { ViewIcon, ViewOffIcon } from '@hugeicons/core-free-icons';
+import { ViewIcon, ViewOffIcon, Moon02Icon, Sun02Icon } from '@hugeicons/core-free-icons';
 import toast from 'react-hot-toast';
 import { signup } from '../services/authApi';
 import Aurora from '../components/bits/Aurora';
@@ -10,11 +10,15 @@ import SpotlightCard from '../components/bits/SpotlightCard';
 import BlurText from '../components/bits/BlurText';
 import GradientText from '../components/bits/GradientText';
 import SpecularButton from '../components/bits/SpecularButton';
+import StarBorder from '../components/bits/StarBorder';
+import RotatingText from '../components/bits/RotatingText';
+import SquishSwitch from '../components/bits/SquishSwitch';
+import Magnet from '../components/bits/Magnet';
 import { useBitPalette, useTheme } from '../context/ThemeContext';
 
 const SignupPage = () => {
   const navigate = useNavigate();
-  const { isDark } = useTheme();
+  const { isDark, toggleTheme } = useTheme();
   const palette = useBitPalette();
   const nameId = useId();
   const emailId = useId();
@@ -47,6 +51,26 @@ const SignupPage = () => {
   return (
     <ClickSpark sparkColor={['#4f8dff', '#2dd4a0', '#a78bfa']} sparkCount={10} sparkRadius={24} shape="star" className="min-h-screen">
       <div className="relative flex min-h-screen items-center justify-center px-4 py-12 overflow-hidden">
+        <div className="absolute right-5 top-5 z-20 flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--panel)] px-2.5 py-1 backdrop-blur-md">
+          <HugeiconsIcon
+            icon={isDark ? Moon02Icon : Sun02Icon}
+            size={13}
+            strokeWidth={1.9}
+            className="text-[var(--ink-3)]"
+          />
+          <SquishSwitch
+            checked={isDark}
+            onChange={toggleTheme}
+            ariaLabel="Toggle dark mode"
+            width={40}
+            height={21}
+            trackColor="#cbd5e1"
+            trackOnColor="#2dd4a0"
+            thumbColor="#ffffff"
+            thumbOnColor="#ffffff"
+          />
+        </div>
+
         <div className="pointer-events-none fixed inset-0 -z-10 opacity-70" aria-hidden="true">
           <Aurora
             colorStops={['#2b4cff', '#13d1a0', '#7b4dff']}
@@ -66,24 +90,43 @@ const SignupPage = () => {
         </div>
 
         <div className="w-full max-w-md">
-          <div className="mb-8 text-center">
-            <GradientText
-              colors={['#9fc2ff', '#5eead4', '#c4b5fd', '#9fc2ff']}
-              animationSpeed={6}
-              className="text-sm font-semibold tracking-[0.22em] uppercase"
+          <div className="mb-8 flex flex-col items-center text-center">
+            <StarBorder
+              as="div"
+              theme={palette.theme}
+              color="#2dd4a0"
+              trailColor="#4f8dff"
+              backgroundColor={palette.surface}
+              textColor={palette.ink}
+              radius={999}
+              duration={4.5}
+              stars={1}
+              className="!px-4 !py-1.5"
             >
-              taskflow.log
-            </GradientText>
+              <GradientText
+                colors={['#9fc2ff', '#5eead4', '#c4b5fd', '#9fc2ff']}
+                animationSpeed={6}
+                className="text-xs font-semibold tracking-[0.22em] uppercase"
+              >
+                taskflow.log
+              </GradientText>
+            </StarBorder>
             <BlurText
               text="Create account"
               animateBy="words"
               direction="top"
               delay={70}
-              className="mt-3 justify-center text-4xl font-semibold tracking-tight text-[var(--ink)]"
+              className="mt-4 justify-center text-4xl font-semibold tracking-tight text-[var(--ink)]"
             />
-            <p className="mt-2 text-sm text-[var(--ink-3)]">
-              Start tracking tasks, deep focus, and subscriptions
-            </p>
+            <div className="mt-2.5 flex flex-wrap items-center justify-center gap-1.5 text-sm text-[var(--ink-3)]">
+              <span>Built for</span>
+              <RotatingText
+                texts={['pomodoro sprints', 'focus telemetry', 'clean habits', 'bill tracking']}
+                effect="blur"
+                rotationInterval={2400}
+                mainClassName="inline-flex items-center rounded-lg border border-[var(--line)] bg-[var(--panel)] px-2 py-0.5 font-medium text-[var(--office)] backdrop-blur-sm"
+              />
+            </div>
           </div>
 
           <SpotlightCard
@@ -163,19 +206,21 @@ const SignupPage = () => {
                 </p>
               </div>
 
-              <SpecularButton
-                type="submit"
-                disabled={loading}
-                size="md"
-                radius={14}
-                tint="#2dd4a0"
-                tintOpacity={0.25}
-                textColor={palette.ink}
-                lineColor="#34d399"
-                className="mt-1 w-full font-semibold"
-              >
-                {loading ? 'Creating account…' : 'Create account'}
-              </SpecularButton>
+              <Magnet padding={40} magnetStrength={4} wrapperClassName="mt-1 w-full" innerClassName="w-full">
+                <SpecularButton
+                  type="submit"
+                  disabled={loading}
+                  size="md"
+                  radius={14}
+                  tint="#2dd4a0"
+                  tintOpacity={0.25}
+                  textColor={palette.ink}
+                  lineColor="#34d399"
+                  className="w-full font-semibold"
+                >
+                  {loading ? 'Creating account…' : 'Create account'}
+                </SpecularButton>
+              </Magnet>
             </form>
 
             <p className="mt-6 text-center text-sm text-[var(--ink-3)]">

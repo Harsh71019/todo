@@ -17,6 +17,7 @@ import TaskList from '../components/TaskList';
 import { type TaskViewMode } from '../components/TaskCard';
 import TaskDetailModal from '../components/TaskDetailModal';
 import BitDialog from '../components/ui/BitDialog';
+import TagFilterBar from '../components/ui/TagFilterBar';
 import BlurText from '../components/bits/BlurText';
 import ShinyText from '../components/bits/ShinyText';
 import DecryptedText from '../components/bits/DecryptedText';
@@ -70,7 +71,13 @@ const TasksPage = () => {
     const stored = localStorage.getItem('tf-task-view');
     return stored === 'swipe' ? 'swipe' : 'bento';
   });
+  const [now, setNow] = useState(() => new Date());
   const editDialogTitleId = useId();
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     localStorage.setItem('tf-task-view', viewMode);
@@ -119,7 +126,6 @@ const TasksPage = () => {
     completed: tasks.filter((t) => t.status === 'completed').length,
   };
 
-  const now = new Date();
   const timeText = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
   const dateText = now.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
 
@@ -217,15 +223,19 @@ const TasksPage = () => {
               }}
             />
           ) : (
-            <div className="rounded-2xl border border-dashed border-[var(--line)] px-4 py-6 text-sm text-[var(--ink-3)]">
-              Queue empty — add a task below to start focusing.
-            </div>
+            <button
+              type="button"
+              onClick={() => document.getElementById('task-title-input')?.focus()}
+              className="w-full rounded-2xl border border-dashed border-[var(--line)] bg-[var(--panel)]/40 px-4 py-6 text-left text-sm text-[var(--ink-3)] transition hover:border-[var(--to)] hover:text-[var(--ink-2)]"
+            >
+              Queue empty — click or press <kbd className="mx-0.5 rounded border border-[var(--line)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--ink-2)]">N</kbd> to add a task and start focusing.
+            </button>
           )}
         </div>
       </section>
 
       {error && (
-        <div role="alert" className="mb-6 rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-400">
+        <div role="alert" className="mb-6 rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-600 dark:text-rose-400">
           <p className="font-semibold">Failed to load tasks</p>
           <p className="mt-1 opacity-90">{error}</p>
         </div>
@@ -344,44 +354,27 @@ const TasksPage = () => {
         </div>
       </SpotlightCard>
 
-      {/* Tag filter chips */}
-      {allTags.length > 0 && (
-        <div className="mb-6 flex items-center gap-2 overflow-x-auto pb-1 hide-scrollbar">
-          <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-3)]">
-            Tags
-          </span>
-          <button
-            type="button"
-            onClick={() => setActiveTag('all')}
-            className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition ${
-              activeTag === 'all'
-                ? 'border-[var(--to)] bg-blue-500/15 text-[var(--to)]'
-                : 'border-[var(--line)] bg-[var(--panel)] text-[var(--ink-3)] hover:text-[var(--ink)]'
-            }`}
-          >
-            All
-          </button>
-          {allTags.map((tag) => (
-            <button
-              key={tag}
-              type="button"
-              onClick={() => setActiveTag(tag)}
-              className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition ${
-                activeTag === tag
-                  ? 'border-[var(--to)] bg-blue-500/15 text-[var(--to)]'
-                  : 'border-[var(--line)] bg-[var(--panel)] text-[var(--ink-3)] hover:text-[var(--ink)]'
-              }`}
-            >
-              #{tag}
-            </button>
-          ))}
-        </div>
-      )}
+      <TagFilterBar
+        tags={allTags}
+        activeTag={activeTag}
+        onSelect={setActiveTag}
+        accentColor="var(--to)"
+        layoutId="tasks-tag-pill"
+      />
 
       <TaskList
         tasks={tasks}
         loading={loading}
         viewMode={viewMode}
+        emptyVariant="blue"
+        emptyAction={
+          !searchQuery && activeTag === 'all' && activePriority === 'all'
+            ? {
+                label: 'New Task (N)',
+                onClick: () => document.getElementById('task-title-input')?.focus(),
+              }
+            : undefined
+        }
         onToggle={toggleTask}
         onDelete={removeTask}
         onArchive={archiveTask}

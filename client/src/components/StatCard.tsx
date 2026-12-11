@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import SpotlightCard from './bits/SpotlightCard';
+import GlareHover from './bits/GlareHover';
 import CountUp from './bits/CountUp';
 import { useBitPalette } from '../context/ThemeContext';
 
@@ -8,6 +9,7 @@ interface StatCardProps {
   value: string | number;
   subtitle?: string;
   icon?: ReactNode;
+  featured?: boolean;
   color?: 'blue' | 'emerald' | 'amber' | 'red' | 'indigo' | 'purple';
 }
 
@@ -20,7 +22,7 @@ const ACCENTS = {
   purple: '#9b7bff',
 } as const;
 
-const StatCard = ({ title, value, subtitle, color = 'blue' }: StatCardProps) => {
+const StatCard = ({ title, value, subtitle, featured = false, color = 'blue' }: StatCardProps) => {
   const palette = useBitPalette();
   const accent = ACCENTS[color];
 
@@ -43,12 +45,12 @@ const StatCard = ({ title, value, subtitle, color = 'blue' }: StatCardProps) => 
     return value;
   };
 
-  return (
+  const card = (
     <SpotlightCard
       theme={palette.theme}
       spotlightColor={`color-mix(in oklab, ${accent} 30%, transparent)`}
-      intensity={0.8}
-      className="!rounded-3xl !p-5"
+      intensity={featured ? 0.9 : 0.78}
+      className="h-full w-full !rounded-3xl !p-5"
     >
       <div className="flex items-center gap-2 text-sm text-[var(--ink-3)]">
         <span className="h-2 w-2 rounded-full" style={{ backgroundColor: accent }} />
@@ -60,6 +62,23 @@ const StatCard = ({ title, value, subtitle, color = 'blue' }: StatCardProps) => 
       {subtitle && <div className="mt-2 text-xs text-[var(--ink-3)]">{subtitle}</div>}
     </SpotlightCard>
   );
+
+  if (featured) {
+    return (
+      <GlareHover
+        width="100%"
+        height="100%"
+        borderRadius="24px"
+        glareColor={accent}
+        glareOpacity={0.2}
+        className="!block !border-0"
+      >
+        {card}
+      </GlareHover>
+    );
+  }
+
+  return card;
 };
 
 export default StatCard;

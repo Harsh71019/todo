@@ -195,7 +195,7 @@ const TaskForm = ({ onSubmit, initialData, onCancel, availableTags = [] }: TaskF
         {initialData && onCancel && (
           <button
             type="button"
-            className="rounded-xl px-3 py-2 text-sm font-medium text-[var(--ink-3)] transition hover:bg-white/5 hover:text-[var(--ink)]"
+            className="rounded-xl px-3 py-2 text-sm font-medium text-[var(--ink-3)] transition hover:bg-[var(--hover-bg)] hover:text-[var(--ink)]"
             onClick={onCancel}
           >
             Cancel
@@ -302,7 +302,7 @@ const TaskForm = ({ onSubmit, initialData, onCancel, availableTags = [] }: TaskF
                   }
                 }}
                 className={`flex min-h-[40px] cursor-pointer flex-wrap items-center gap-1.5 rounded-xl border bg-[var(--panel-elevated)] p-2 select-none transition ${
-                  dropdownOpen ? 'border-[var(--to)]' : 'border-[var(--line)] hover:border-white/20'
+                  dropdownOpen ? 'border-[var(--to)]' : 'border-[var(--line)] hover:border-[var(--line-strong)]'
                 }`}
               >
                 {tags.length === 0 && <span className="flex-1 text-sm text-[var(--ink-3)]">Select tags…</span>}
@@ -372,7 +372,7 @@ const TaskForm = ({ onSubmit, initialData, onCancel, availableTags = [] }: TaskF
                                 ? 'cursor-not-allowed opacity-40'
                                 : selected
                                   ? 'cursor-pointer bg-blue-500/10 text-[var(--ink)]'
-                                  : 'cursor-pointer text-[var(--ink-2)] hover:bg-white/5'
+                                  : 'cursor-pointer text-[var(--ink-2)] hover:bg-[var(--hover-bg)]'
                             }`}
                           >
                             <span

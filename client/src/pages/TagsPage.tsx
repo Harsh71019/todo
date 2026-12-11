@@ -20,6 +20,9 @@ import SpecularButton from '../components/bits/SpecularButton';
 import SquishSwitch from '../components/bits/SquishSwitch';
 import HoldButton from '../components/bits/HoldButton';
 import CountUp from '../components/bits/CountUp';
+import PixelCard from '../components/bits/PixelCard';
+import LatticeLoader from '../components/bits/LatticeLoader';
+import Magnet from '../components/bits/Magnet';
 
 const PRESET_COLORS = [
   '#818cf8',
@@ -100,12 +103,27 @@ const CreateTagModal = ({ existingNames, onClose, onCreate }: CreateTagModalProp
       </div>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-5 p-6">
+        <div className="flex items-center justify-between rounded-2xl border border-[var(--line)] bg-[var(--panel-elevated)] px-4 py-3">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-3)]">Preview</span>
+          <span
+            className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold"
+            style={{
+              backgroundColor: `${activeColor}1f`,
+              borderColor: `${activeColor}55`,
+              color: isDark ? activeColor : '#0f172a',
+            }}
+          >
+            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: activeColor }} />
+            #{name.trim().toLowerCase() || 'tag-name'}
+          </span>
+        </div>
+
         <div>
           <label htmlFor="new-tag-name" className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-3)]">
             Tag name *
           </label>
           <div className="flex items-center gap-2.5">
-            <span className="h-3.5 w-3.5 shrink-0 rounded-full ring-2 ring-white/10" style={{ background: activeColor }} />
+            <span className="h-3.5 w-3.5 shrink-0 rounded-full ring-2 ring-[var(--line)]" style={{ background: activeColor }} />
             <input
               id="new-tag-name"
               type="text"
@@ -258,31 +276,39 @@ const TagRow = ({ tag, onUpdate, onDelete }: TagRowProps) => {
   return (
     <SpotlightCard
       theme={palette.theme}
-      spotlightColor={`color-mix(in oklab, ${tag.color} 22%, transparent)`}
-      intensity={0.7}
-      className="!rounded-2xl !p-4"
+      spotlightColor={`color-mix(in oklab, ${tag.color} 24%, transparent)`}
+      intensity={0.75}
+      className="flex flex-col justify-between !rounded-3xl !p-5"
     >
-      <div className="flex items-center gap-4">
-        <span className="h-3.5 w-3.5 shrink-0 rounded-full ring-2 ring-white/10" style={{ backgroundColor: tag.color }} />
-
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm font-semibold text-[var(--ink)]">#{tag.name}</span>
-            {tag.isDefault && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-indigo-500/15 px-2 py-0.5 text-[10px] font-semibold text-indigo-400">
-                <HugeiconsIcon icon={StarIcon} size={10} strokeWidth={2.4} />
-                default
-              </span>
-            )}
+      <div>
+        <div className="mb-3 flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span
+              className="h-3.5 w-3.5 shrink-0 rounded-full ring-2 ring-[var(--line)]"
+              style={{ backgroundColor: tag.color, boxShadow: `0 0 10px ${tag.color}66` }}
+            />
+            <span className="truncate text-base font-semibold text-[var(--ink)]">#{tag.name}</span>
           </div>
-          {tag.description && <p className="mt-0.5 truncate text-xs text-[var(--ink-3)]">{tag.description}</p>}
+
+          {tag.isDefault && (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-indigo-600 dark:text-indigo-400">
+              <HugeiconsIcon icon={StarIcon} size={10} strokeWidth={2.4} />
+              default
+            </span>
+          )}
         </div>
 
-        <div className="tnum shrink-0 text-right font-mono text-xs text-[var(--ink-3)]">
-          <span className="font-semibold text-[var(--ink-2)]">
+        <p className="min-h-[20px] line-clamp-2 text-xs leading-relaxed text-[var(--ink-3)]">
+          {tag.description || 'No description'}
+        </p>
+      </div>
+
+      <div className="mt-4 flex items-center justify-between gap-2 border-t border-[var(--line)] pt-3.5">
+        <div className="tnum font-mono text-xs text-[var(--ink-3)]">
+          <strong className="font-semibold text-[var(--ink-2)]">
             <CountUp to={tag.taskCount ?? 0} duration={0.7} />
-          </span>{' '}
-          tasks
+          </strong>{' '}
+          {tag.taskCount === 1 ? 'task' : 'tasks'}
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
@@ -291,7 +317,7 @@ const TagRow = ({ tag, onUpdate, onDelete }: TagRowProps) => {
             onClick={() => setEditing((v) => !v)}
             aria-label={`Edit tag ${tag.name}`}
             className={`rounded-xl p-2 transition ${
-              editing ? 'bg-white/10 text-[var(--ink)]' : 'text-[var(--ink-3)] hover:bg-white/5 hover:text-[var(--ink)]'
+              editing ? 'bg-[var(--chip-bg)] text-[var(--ink)]' : 'text-[var(--ink-3)] hover:bg-[var(--hover-bg)] hover:text-[var(--ink)]'
             }`}
           >
             <HugeiconsIcon icon={Edit02Icon} size={15} strokeWidth={2} />
@@ -303,7 +329,7 @@ const TagRow = ({ tag, onUpdate, onDelete }: TagRowProps) => {
             holdTime={850}
             backgroundColor={isDark ? 'rgba(244, 63, 94, 0.14)' : 'rgba(244, 63, 94, 0.1)'}
             fillColor="#f43f5e"
-            textColor="#fb7185"
+            textColor={isDark ? '#fb7185' : '#e11d48'}
             fillTextColor="#ffffff"
             icon={<HugeiconsIcon icon={Delete02Icon} size={13} strokeWidth={2} />}
             doneLabel="Deleted"
@@ -436,26 +462,60 @@ const TagsPage = () => {
           </div>
         </div>
 
-        <SpecularButton
-          id="new-tag-btn"
-          size="sm"
-          radius={14}
-          tint="#818cf8"
-          tintOpacity={0.28}
-          textColor={palette.ink}
-          lineColor="#a5b4fc"
-          onClick={() => setShowModal(true)}
-          className="font-semibold"
-        >
-          <HugeiconsIcon icon={PlusSignIcon} size={16} strokeWidth={2.2} />
-          New Tag
-        </SpecularButton>
+        <Magnet padding={36} magnetStrength={4}>
+          <SpecularButton
+            id="new-tag-btn"
+            size="sm"
+            radius={14}
+            tint="#818cf8"
+            tintOpacity={0.28}
+            textColor={palette.ink}
+            lineColor="#a5b4fc"
+            onClick={() => setShowModal(true)}
+            className="font-semibold"
+          >
+            <HugeiconsIcon icon={PlusSignIcon} size={16} strokeWidth={2.2} />
+            New Tag
+          </SpecularButton>
+        </Magnet>
       </header>
 
       {error && (
-        <div role="alert" className="mb-6 rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-400">
+        <div role="alert" className="mb-6 rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-600 dark:text-rose-400">
           <p className="font-semibold">Failed to load tags</p>
           <p className="mt-1 opacity-90">{error}</p>
+        </div>
+      )}
+
+      {tags.length > 0 && (
+        <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <SpotlightCard theme={palette.theme} spotlightColor="rgba(129, 140, 248, 0.2)" className="!rounded-3xl !p-5">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--ink-3)]">
+              <span className="h-2 w-2 rounded-full bg-indigo-400" />
+              Total Tags
+            </div>
+            <div className="tnum mt-2 text-3xl font-semibold tracking-tight text-[var(--ink)]">
+              <CountUp to={tags.length} duration={0.8} />
+            </div>
+          </SpotlightCard>
+          <SpotlightCard theme={palette.theme} spotlightColor="rgba(45, 212, 160, 0.2)" className="!rounded-3xl !p-5">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--ink-3)]">
+              <span className="h-2 w-2 rounded-full bg-[var(--office)]" />
+              Auto-Applied Defaults
+            </div>
+            <div className="tnum mt-2 text-3xl font-semibold tracking-tight text-[var(--ink)]">
+              <CountUp to={tags.filter((t) => t.isDefault).length} duration={0.8} />
+            </div>
+          </SpotlightCard>
+          <SpotlightCard theme={palette.theme} spotlightColor="rgba(255, 95, 168, 0.2)" className="!rounded-3xl !p-5">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--ink-3)]">
+              <span className="h-2 w-2 rounded-full bg-[var(--up)]" />
+              Tagged Tasks
+            </div>
+            <div className="tnum mt-2 text-3xl font-semibold tracking-tight text-[var(--ink)]">
+              <CountUp to={tags.reduce((acc, t) => acc + (t.taskCount ?? 0), 0)} duration={0.9} />
+            </div>
+          </SpotlightCard>
         </div>
       )}
 
@@ -480,25 +540,50 @@ const TagsPage = () => {
       </SpotlightCard>
 
       {loading ? (
-        <div className="flex flex-col gap-3">
-          {[1, 2, 3].map((i) => (
-            <SpotlightCard key={i} theme={palette.theme} className="!h-16 !rounded-2xl animate-pulse" />
-          ))}
+        <div className="space-y-4">
+          <div className="flex justify-center py-2">
+            <LatticeLoader
+              label="Loading tags"
+              pattern="dots"
+              grid={3}
+              shape="round"
+              color="#818cf8"
+              cellSize={4}
+              gap={2}
+              showTimer={false}
+              className="text-xs font-medium text-[var(--ink-3)]"
+            />
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {[1, 2, 3].map((i) => (
+              <SpotlightCard key={i} theme={palette.theme} className="!h-32 !rounded-3xl animate-pulse" />
+            ))}
+          </div>
         </div>
       ) : filtered.length === 0 ? (
-        <SpotlightCard theme={palette.theme} className="flex flex-col items-center justify-center !rounded-3xl !py-16 text-center">
-          <div className="mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-indigo-500/15 text-indigo-400">
-            <HugeiconsIcon icon={Tag01Icon} size={26} strokeWidth={1.8} />
+        <PixelCard
+          variant="pink"
+          theme={palette.theme}
+          radius={24}
+          trigger="hover"
+          intro
+          noFocus
+          className="mx-auto mt-6 !h-auto !w-full !max-w-xl !min-h-[240px] !p-8 text-center"
+        >
+          <div className="flex flex-col items-center justify-center">
+            <div className="mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-indigo-500/15 text-indigo-500 dark:text-indigo-400">
+              <HugeiconsIcon icon={Tag01Icon} size={26} strokeWidth={1.8} />
+            </div>
+            <h3 className="text-lg font-semibold text-[var(--ink)]">
+              {search ? 'No tags match your search' : 'No tags yet'}
+            </h3>
+            <p className="mt-1 max-w-sm text-sm text-[var(--ink-3)]">
+              {search ? 'Try another keyword' : 'Create color-coded tags to slice tasks and analytics effortlessly.'}
+            </p>
           </div>
-          <h3 className="text-lg font-semibold text-[var(--ink)]">
-            {search ? 'No tags match your search' : 'No tags yet'}
-          </h3>
-          <p className="mt-1 text-sm text-[var(--ink-3)]">
-            {search ? 'Try another keyword' : 'Create your first tag to organise your tasks.'}
-          </p>
-        </SpotlightCard>
+        </PixelCard>
       ) : (
-        <div className="flex flex-col gap-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((tag: Tag) => (
             <TagRow key={tag._id} tag={tag} onUpdate={updateTag} onDelete={deleteTag} />
           ))}

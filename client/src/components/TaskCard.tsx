@@ -18,6 +18,7 @@ import { useTimer } from '../context/TimerContext';
 import { useBitPalette, useTheme } from '../context/ThemeContext';
 import SpotlightCard from './bits/SpotlightCard';
 import BorderGlow from './bits/BorderGlow';
+import ElectricBorder from './bits/ElectricBorder';
 import SpringCheck from './bits/SpringCheck';
 import StatusMark from './bits/StatusMark';
 import SwipeRow, { type SwipeAction } from './bits/SwipeRow';
@@ -57,8 +58,9 @@ const TaskCard = ({
   const isCompleted = task.status === 'completed';
   const isDeleted = task.isDeleted;
   const isArchived = task.isArchived;
-  const { activeTask } = useTimer();
+  const { activeTask, isActive: isTimerActive } = useTimer();
   const isFocused = activeTask?._id === task._id;
+  const isTimerRunning = isFocused && isTimerActive;
   const { isDark } = useTheme();
   const palette = useBitPalette();
 
@@ -73,17 +75,17 @@ const TaskCard = ({
     high: {
       hex: '#f43f5e',
       label: 'High',
-      textClass: 'text-rose-400',
+      textClass: 'text-rose-600 dark:text-rose-400',
     },
     medium: {
       hex: '#ffb347',
       label: 'Medium',
-      textClass: 'text-amber-400',
+      textClass: 'text-amber-600 dark:text-amber-400',
     },
     low: {
       hex: '#2dd4a0',
       label: 'Low',
-      textClass: 'text-emerald-400',
+      textClass: 'text-emerald-600 dark:text-emerald-400',
     },
   }[task.priority];
 
@@ -232,7 +234,7 @@ const TaskCard = ({
             {task.tags?.slice(0, 2).map((tag) => (
               <span
                 key={tag}
-                className="hidden sm:inline-block rounded-full bg-white/[0.04] px-2.5 py-0.5 text-[11px] text-[var(--ink-3)]"
+                className="hidden sm:inline-block rounded-full bg-[var(--chip-bg)] px-2.5 py-0.5 text-[11px] text-[var(--ink-3)]"
               >
                 #{tag}
               </span>
@@ -246,7 +248,7 @@ const TaskCard = ({
                   e.stopPropagation();
                   onFocusStart(task);
                 }}
-                className="grid h-8 w-8 place-items-center rounded-xl text-[var(--ink-3)] transition hover:bg-white/5 hover:text-[var(--to)]"
+                className="grid h-8 w-8 place-items-center rounded-xl text-[var(--ink-3)] transition hover:bg-[var(--hover-bg)] hover:text-[var(--to)]"
               >
                 <HugeiconsIcon icon={Target02Icon} size={15} strokeWidth={2} />
               </button>
@@ -259,7 +261,7 @@ const TaskCard = ({
                   e.stopPropagation();
                   onEdit(task);
                 }}
-                className="grid h-8 w-8 place-items-center rounded-xl text-[var(--ink-3)] transition hover:bg-white/5 hover:text-[var(--ink)]"
+                className="grid h-8 w-8 place-items-center rounded-xl text-[var(--ink-3)] transition hover:bg-[var(--hover-bg)] hover:text-[var(--ink)]"
               >
                 <HugeiconsIcon icon={Edit02Icon} size={15} strokeWidth={2} />
               </button>
@@ -287,8 +289,8 @@ const TaskCard = ({
         if ((e.target as HTMLElement).closest('button') || (e.target as HTMLElement).closest('a')) return;
         onFocusStart?.(task);
       }}
-      className={`group/card relative flex aspect-square w-full cursor-pointer flex-col justify-between !rounded-3xl !p-5 transition-opacity duration-200 ${
-        isDeleted ? 'opacity-80' : isCompleted ? 'opacity-60' : ''
+      className={`group/card relative flex min-h-[224px] w-full cursor-pointer flex-col justify-between !rounded-3xl !p-5 transition-opacity duration-200 ${
+        isDeleted ? 'opacity-80' : isCompleted ? 'opacity-65' : ''
       }`}
     >
       {/* Top row: minimal priority dot + label on left, hover-revealed actions on right */}
@@ -327,7 +329,7 @@ const TaskCard = ({
                     e.stopPropagation();
                     onEdit(task);
                   }}
-                  className="grid h-7 w-7 place-items-center rounded-lg text-[var(--ink-3)] transition hover:bg-white/10 hover:text-[var(--ink)]"
+                  className="grid h-7 w-7 place-items-center rounded-lg text-[var(--ink-3)] transition hover:bg-[var(--hover-bg)] hover:text-[var(--ink)]"
                 >
                   <HugeiconsIcon icon={Edit02Icon} size={14} strokeWidth={1.9} />
                 </button>
@@ -342,7 +344,7 @@ const TaskCard = ({
                     e.stopPropagation();
                     onDuplicate(task);
                   }}
-                  className="grid h-7 w-7 place-items-center rounded-lg text-[var(--ink-3)] transition hover:bg-white/10 hover:text-[var(--ink)]"
+                  className="grid h-7 w-7 place-items-center rounded-lg text-[var(--ink-3)] transition hover:bg-[var(--hover-bg)] hover:text-[var(--ink)]"
                 >
                   <HugeiconsIcon icon={Copy01Icon} size={14} strokeWidth={1.9} />
                 </button>
@@ -437,7 +439,7 @@ const TaskCard = ({
       <div className="flex flex-col gap-2.5">
         {totalSubtasksCount > 0 && (
           <div className="flex items-center gap-2.5">
-            <div className="h-[3px] flex-1 overflow-hidden rounded-full bg-white/[0.08]">
+            <div className="h-[3px] flex-1 overflow-hidden rounded-full bg-[var(--track-bg)]">
               <div
                 className={`h-full rounded-full transition-all duration-500 ${
                   subtaskProgress === 100 ? 'bg-emerald-400' : 'bg-[var(--to)]'
@@ -456,7 +458,7 @@ const TaskCard = ({
             {task.tags.slice(0, 2).map((tag) => (
               <span
                 key={tag}
-                className="rounded-md bg-white/[0.04] dark:bg-white/[0.05] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-3)]"
+                className="rounded-md bg-[var(--chip-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-2)]"
               >
                 #{tag}
               </span>
@@ -535,6 +537,23 @@ const TaskCard = ({
     </SpotlightCard>
   );
 
+  if (isTimerRunning) {
+    return (
+      <ElectricBorder
+        color="#4f8dff"
+        glowColor="#2dd4a0"
+        chaos={0.28}
+        intensity={0.55}
+        thickness={1.5}
+        borderRadius={24}
+        theme={palette.theme}
+        className="w-full"
+      >
+        {cardContent}
+      </ElectricBorder>
+    );
+  }
+
   if (isFocused) {
     return (
       <BorderGlow
@@ -544,7 +563,7 @@ const TaskCard = ({
         backgroundColor="transparent"
         fillOpacity={0.22}
         animated
-        className="aspect-square w-full"
+        className="w-full"
       >
         {cardContent}
       </BorderGlow>

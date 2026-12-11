@@ -42,6 +42,8 @@ import DecryptedText from '../components/bits/DecryptedText';
 import SpotlightCard from '../components/bits/SpotlightCard';
 import SloshGauge from '../components/bits/SloshGauge';
 import CountUp from '../components/bits/CountUp';
+import LatticeLoader from '../components/bits/LatticeLoader';
+import RubberSegment from '../components/bits/RubberSegment';
 import AnimatedList, { type AnimatedListEntry } from '../components/bits/AnimatedList';
 import { useBitPalette, useTheme } from '../context/ThemeContext';
 
@@ -94,6 +96,7 @@ const DashboardPage = () => {
   const [focusWeekly, setFocusWeekly] = useState<FocusWeeklyStat[]>([]);
   const [focusByTask, setFocusByTask] = useState<FocusByTaskStat[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [sectionView, setSectionView] = useState<'all' | 'focus' | 'velocity'>('all');
 
   useEffect(() => {
     const fetchStats = async () => {
@@ -156,9 +159,22 @@ const DashboardPage = () => {
   if (loading) {
     return (
       <div>
-        <div className="mb-8 space-y-2">
-          <div className="h-9 w-56 rounded-xl bg-[var(--panel-elevated)] animate-pulse" />
-          <div className="h-4 w-72 rounded bg-[var(--panel-elevated)] animate-pulse" />
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-2">
+            <div className="h-9 w-56 rounded-xl bg-[var(--panel-elevated)] animate-pulse" />
+            <div className="h-4 w-72 rounded bg-[var(--panel-elevated)] animate-pulse" />
+          </div>
+          <LatticeLoader
+            label="Crunching telemetry"
+            pattern="pulse"
+            grid={4}
+            shape="round"
+            color="var(--down)"
+            cellSize={4}
+            gap={2}
+            showTimer={false}
+            className="text-xs font-medium text-[var(--ink-3)]"
+          />
         </div>
         <div className="mb-8 grid grid-cols-2 gap-4 md:grid-cols-4">
           {[1, 2, 3, 4].map((i) => (
@@ -240,20 +256,39 @@ const DashboardPage = () => {
           </div>
         </div>
 
-        <div className="tnum font-mono text-xs text-[var(--ink-3)]">
-          synced <DecryptedText text={syncedAt} animateOn="view" speed={45} maxIterations={12} characters="0123456789:" className="text-[var(--ink-2)]" />
+        <div className="flex flex-wrap items-center gap-3">
+          <RubberSegment
+            items={[
+              { value: 'all', label: 'All' },
+              { value: 'focus', label: 'Focus' },
+              { value: 'velocity', label: 'Velocity' },
+            ]}
+            value={sectionView}
+            onChange={(v) => setSectionView(v as 'all' | 'focus' | 'velocity')}
+            size="sm"
+            trackColor={palette.track}
+            thumbColor={palette.thumb}
+            textColor={palette.muted}
+            activeTextColor={palette.activeInk}
+            aria-label="Filter analytics sections"
+          />
+          <div className="tnum font-mono text-xs text-[var(--ink-3)]">
+            synced <DecryptedText text={syncedAt} animateOn="view" speed={45} maxIterations={12} characters="0123456789:" className="text-[var(--ink-2)]" />
+          </div>
         </div>
       </header>
 
       {/* Top KPI Cards */}
       <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
         <StatCard
+          featured
           title="Current Streak"
           value={`${overview.currentStreak} days`}
           subtitle="Consecutive days with completions"
           color="amber"
         />
         <StatCard
+          featured
           title="Completed Today"
           value={overview.completedToday}
           subtitle={`${overview.createdToday} created today`}
@@ -297,12 +332,14 @@ const DashboardPage = () => {
         />
       </div>
 
-      <div className="mb-8">
-        <HeatmapChart data={heatmap} />
-      </div>
+      {sectionView === 'all' && (
+        <div className="mb-8">
+          <HeatmapChart data={heatmap} />
+        </div>
+      )}
 
       {/* Focus Today + Completion SloshGauge */}
-      {focusToday && (
+      {focusToday && sectionView !== 'velocity' && (
         <section className="mb-8">
           <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <SpotlightCard theme={palette.theme} spotlightColor="rgba(155, 123, 255, 0.24)" className="!rounded-3xl !p-5 flex items-center gap-4">
@@ -418,7 +455,9 @@ const DashboardPage = () => {
         </section>
       )}
 
-      <div className="mb-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
+      {sectionView !== 'focus' && (
+        <>
+          <div className="mb-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <ChartCard
           title="Peak Performance Time"
           subtitle="Productivity distribution throughout the day"
@@ -600,17 +639,23 @@ const DashboardPage = () => {
           spotlight="rgba(79, 141, 255, 0.18)"
         >
           <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={focusDrift} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={gridStroke} />
-                <XAxis dataKey="title" hide />
-                <YAxis axisLine={false} tickLine={false} tick={{ fill: tickFill, fontSize: 12 }} />
-                <Tooltip contentStyle={tooltipStyle} />
-                <Legend iconType="circle" wrapperStyle={{ fontSize: '12px' }} />
-                <Bar name="Estimated" dataKey="estimated" fill="#4f8dff" radius={[6, 6, 0, 0]} />
-                <Bar name="Actual" dataKey="actual" fill="#f43f5e" radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+            {focusDrift.length === 0 ? (
+              <div className="flex h-full items-center justify-center text-sm text-[var(--ink-3)]">
+                Add estimated minutes &amp; focus sessions to compare drift
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={focusDrift} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={gridStroke} />
+                  <XAxis dataKey="title" hide />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fill: tickFill, fontSize: 12 }} />
+                  <Tooltip contentStyle={tooltipStyle} />
+                  <Legend iconType="circle" wrapperStyle={{ fontSize: '12px' }} />
+                  <Bar name="Estimated" dataKey="estimated" fill="#4f8dff" radius={[6, 6, 0, 0]} />
+                  <Bar name="Actual" dataKey="actual" fill="#f43f5e" radius={[6, 6, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
           </div>
         </ChartCard>
 
@@ -620,18 +665,26 @@ const DashboardPage = () => {
           spotlight="rgba(155, 123, 255, 0.18)"
         >
           <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart layout="vertical" data={tagEfficiency} margin={{ top: 0, right: 30, left: 40, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke={gridStroke} />
-                <XAxis type="number" axisLine={false} tickLine={false} tick={{ fill: tickFill, fontSize: 12 }} />
-                <YAxis dataKey="tag" type="category" axisLine={false} tickLine={false} tick={{ fill: tickFill, fontSize: 12 }} />
-                <Tooltip contentStyle={tooltipStyle} />
-                <Bar dataKey="avgHours" name="Avg Hours" fill="#9b7bff" radius={[0, 6, 6, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+            {tagEfficiency.length === 0 ? (
+              <div className="flex h-full items-center justify-center text-sm text-[var(--ink-3)]">
+                Complete tagged tasks to rank tag efficiency
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart layout="vertical" data={tagEfficiency} margin={{ top: 0, right: 30, left: 40, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke={gridStroke} />
+                  <XAxis type="number" axisLine={false} tickLine={false} tick={{ fill: tickFill, fontSize: 12 }} />
+                  <YAxis dataKey="tag" type="category" axisLine={false} tickLine={false} tick={{ fill: tickFill, fontSize: 12 }} />
+                  <Tooltip contentStyle={tooltipStyle} />
+                  <Bar dataKey="avgHours" name="Avg Hours" fill="#9b7bff" radius={[0, 6, 6, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
           </div>
         </ChartCard>
       </div>
+        </>
+      )}
     </div>
   );
 };

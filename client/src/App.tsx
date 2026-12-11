@@ -7,6 +7,7 @@ import { ThemeProvider, useTheme } from './context/ThemeContext';
 import AppShell from './components/shell/AppShell';
 import ProtectedRoute from './components/ProtectedRoute';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import LatticeLoader from './components/bits/LatticeLoader';
 
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const SignupPage = lazy(() => import('./pages/SignupPage'));
@@ -21,8 +22,19 @@ const DebugSentryPage = lazy(() => import('./pages/DebugSentryPage'));
 
 function RouteFallback() {
   return (
-    <div className="flex min-h-[40vh] items-center justify-center">
-      <div className="h-6 w-6 animate-spin rounded-full border-2 border-[var(--line-strong)] border-t-[var(--to)]" />
+    <div className="flex min-h-[42vh] items-center justify-center">
+      <LatticeLoader
+        label="Loading view"
+        pattern="ripple"
+        grid={3}
+        shape="round"
+        color="var(--to)"
+        cellSize={5}
+        gap={3}
+        glow
+        showTimer={false}
+        className="text-xs font-medium text-[var(--ink-3)]"
+      />
     </div>
   );
 }

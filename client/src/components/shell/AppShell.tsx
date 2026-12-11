@@ -15,6 +15,7 @@ import GooeyNav from '../bits/GooeyNav';
 import GradientText from '../bits/GradientText';
 import CountUp from '../bits/CountUp';
 import SquishSwitch from '../bits/SquishSwitch';
+import Magnet from '../bits/Magnet';
 import WarmTooltip, { WarmTooltipGroup } from '../bits/WarmTooltip';
 import { SECTIONS, sectionFor } from './sections';
 import { useTheme, useBitPalette } from '../../context/ThemeContext';
@@ -133,26 +134,47 @@ export default function AppShell({ children }: { children: ReactNode }) {
           style={{ WebkitAppRegion: 'no-drag' } as CSSProperties}
         >
           <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => navigate('/tasks')}
-              className="group flex items-center gap-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--to)] rounded-lg"
-            >
-              <GradientText
-                colors={['#9fc2ff', '#5eead4', '#c4b5fd', '#9fc2ff']}
-                animationSpeed={6}
-                className="text-sm font-semibold tracking-[0.2em] uppercase"
+            <Magnet padding={36} magnetStrength={4.5} scale={1.03}>
+              <button
+                type="button"
+                onClick={() => navigate('/tasks')}
+                className="group flex items-center gap-2.5 rounded-xl px-1 py-0.5 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--to)]"
               >
-                taskflow.log
-              </GradientText>
-            </button>
+                <span
+                  className="grid h-7 w-7 place-items-center rounded-lg border border-[var(--line)] bg-[var(--panel)] shadow-sm transition-transform duration-200 group-hover:scale-105"
+                  aria-hidden="true"
+                >
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                    <rect x="2" y="2" width="12" height="12" rx="3.5" stroke={section.accent} strokeWidth="1.7" />
+                    <path d="M5.2 8.2L7.2 10.2L11 6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </span>
+                <GradientText
+                  colors={['#9fc2ff', '#5eead4', '#c4b5fd', '#9fc2ff']}
+                  animationSpeed={6}
+                  className="text-sm font-semibold tracking-[0.2em] uppercase"
+                >
+                  taskflow.log
+                </GradientText>
+              </button>
+            </Magnet>
 
             {streak > 0 && (
-              <div className="tnum inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--panel)] px-2.5 py-1 text-xs font-semibold text-[var(--ink)] backdrop-blur-md">
-                <HugeiconsIcon icon={FireIcon} size={13} strokeWidth={2} className="text-amber-400" />
-                <CountUp to={streak} duration={0.8} />
-                <span className="hidden sm:inline text-[11px] font-normal text-[var(--ink-3)]">day streak</span>
-              </div>
+              <WarmTooltip
+                content="View streak & analytics"
+                surfaceColor={palette.tooltipBg}
+                inkColor={palette.tooltipInk}
+              >
+                <button
+                  type="button"
+                  onClick={() => navigate('/dashboard')}
+                  className="tnum inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--panel)] px-2.5 py-1 text-xs font-semibold text-[var(--ink)] backdrop-blur-md transition hover:border-amber-400/50"
+                >
+                  <HugeiconsIcon icon={FireIcon} size={13} strokeWidth={2} className="text-amber-500 dark:text-amber-400" />
+                  <CountUp to={streak} duration={0.8} />
+                  <span className="hidden sm:inline text-[11px] font-normal text-[var(--ink-3)]">day streak</span>
+                </button>
+              </WarmTooltip>
             )}
           </div>
 
@@ -196,7 +218,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
                   onClick={handleExport}
                   disabled={exporting}
                   aria-label="Export JSON backup"
-                  className="grid h-9 w-9 place-items-center rounded-full border border-[var(--line)] bg-[var(--panel)] text-[var(--ink-2)] backdrop-blur-md transition hover:border-white/20 hover:text-[var(--ink)] disabled:opacity-50"
+                  className="grid h-9 w-9 place-items-center rounded-full border border-[var(--line)] bg-[var(--panel)] text-[var(--ink-2)] backdrop-blur-md transition hover:border-[var(--line-strong)] hover:text-[var(--ink)] disabled:opacity-50"
                 >
                   <HugeiconsIcon icon={Download01Icon} size={16} strokeWidth={1.8} />
                 </button>
@@ -239,7 +261,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
       </header>
 
       <main id="main-content" className="mx-auto max-w-6xl px-4 pb-20 pt-8 sm:px-6 lg:px-8">
-        {children}
+        <div key={pathname} className="page-enter">
+          {children}
+        </div>
       </main>
     </ClickSpark>
   );

@@ -5,9 +5,12 @@ import { useTasks } from '../hooks/useTasks';
 import { useBitPalette } from '../context/ThemeContext';
 import TaskList from '../components/TaskList';
 import TaskDetailModal from '../components/TaskDetailModal';
+import TagFilterBar from '../components/ui/TagFilterBar';
 import BlurText from '../components/bits/BlurText';
 import ShinyText from '../components/bits/ShinyText';
 import SpotlightCard from '../components/bits/SpotlightCard';
+import GlareHover from '../components/bits/GlareHover';
+import CountUp from '../components/bits/CountUp';
 import GlideSelect from '../components/bits/GlideSelect';
 import type { Task } from '../types/task';
 
@@ -31,6 +34,11 @@ const CompletedPage = () => {
   const palette = useBitPalette();
   const [focusTask, setFocusTask] = useState<Task | null>(null);
 
+  const totalFocusMinutes = Math.round(
+    tasks.reduce((acc, t) => acc + (t.totalFocusSeconds || 0), 0) / 60,
+  );
+  const totalPomodoros = tasks.reduce((acc, t) => acc + (t.completedPomodoros || 0), 0);
+
   return (
     <div className="relative">
       <header className="mb-8">
@@ -52,6 +60,49 @@ const CompletedPage = () => {
           />
         </div>
       </header>
+
+      {tasks.length > 0 && (
+        <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <GlareHover
+            width="100%"
+            height="auto"
+            borderRadius="24px"
+            glareColor="#2dd4a0"
+            glareOpacity={0.2}
+            className="!block !border-0"
+          >
+            <SpotlightCard theme={palette.theme} spotlightColor="rgba(45, 212, 160, 0.24)" className="w-full !rounded-3xl !p-5">
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--ink-3)]">
+                <span className="h-2 w-2 rounded-full bg-[var(--office)]" />
+                Shipped Tasks
+              </div>
+              <div className="tnum mt-2 text-3xl font-semibold tracking-tight text-[var(--ink)]">
+                <CountUp to={tasks.length} duration={0.9} />
+              </div>
+            </SpotlightCard>
+          </GlareHover>
+
+          <SpotlightCard theme={palette.theme} spotlightColor="rgba(79, 141, 255, 0.22)" className="!rounded-3xl !p-5">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--ink-3)]">
+              <span className="h-2 w-2 rounded-full bg-[var(--to)]" />
+              Focus Invested
+            </div>
+            <div className="tnum mt-2 text-3xl font-semibold tracking-tight text-[var(--ink)]">
+              <CountUp to={totalFocusMinutes} suffix="m" duration={1} />
+            </div>
+          </SpotlightCard>
+
+          <SpotlightCard theme={palette.theme} spotlightColor="rgba(155, 123, 255, 0.22)" className="!rounded-3xl !p-5">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--ink-3)]">
+              <span className="h-2 w-2 rounded-full bg-[var(--down)]" />
+              Pomodoros Earned
+            </div>
+            <div className="tnum mt-2 text-3xl font-semibold tracking-tight text-[var(--ink)]">
+              <CountUp to={totalPomodoros} duration={0.9} />
+            </div>
+          </SpotlightCard>
+        </div>
+      )}
 
       <SpotlightCard
         theme={palette.theme}
@@ -93,42 +144,20 @@ const CompletedPage = () => {
         </div>
       </SpotlightCard>
 
-      {allTags.length > 0 && (
-        <div className="mb-6 flex items-center gap-2 overflow-x-auto pb-1 hide-scrollbar">
-          <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-3)]">
-            Tags
-          </span>
-          <button
-            type="button"
-            onClick={() => setActiveTag('all')}
-            className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition ${
-              activeTag === 'all'
-                ? 'border-[var(--office)] bg-emerald-500/15 text-[var(--office)]'
-                : 'border-[var(--line)] bg-[var(--panel)] text-[var(--ink-3)] hover:text-[var(--ink)]'
-            }`}
-          >
-            All
-          </button>
-          {allTags.map((tag) => (
-            <button
-              key={tag}
-              type="button"
-              onClick={() => setActiveTag(tag)}
-              className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition ${
-                activeTag === tag
-                  ? 'border-[var(--office)] bg-emerald-500/15 text-[var(--office)]'
-                  : 'border-[var(--line)] bg-[var(--panel)] text-[var(--ink-3)] hover:text-[var(--ink)]'
-              }`}
-            >
-              #{tag}
-            </button>
-          ))}
-        </div>
-      )}
+      <TagFilterBar
+        tags={allTags}
+        activeTag={activeTag}
+        onSelect={setActiveTag}
+        accentColor="var(--office)"
+        layoutId="completed-tag-pill"
+      />
 
       <TaskList
         tasks={tasks}
         loading={loading}
+        emptyVariant="default"
+        emptyTitle="No completed tasks yet"
+        emptyDescription="Finish your first task or focus sprint and your completed log will appear here."
         onToggle={toggleTask}
         onDelete={removeTask}
         onArchive={archiveTask}

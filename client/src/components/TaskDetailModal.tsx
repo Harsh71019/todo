@@ -30,6 +30,8 @@ import AnimatedList, { type AnimatedListEntry } from './bits/AnimatedList';
 import SpecularButton from './bits/SpecularButton';
 import HoldButton from './bits/HoldButton';
 import WarmTooltip from './bits/WarmTooltip';
+import Counter from './bits/Counter';
+import SloshGauge from './bits/SloshGauge';
 
 interface TaskDetailModalProps {
   task: Task;
@@ -199,8 +201,8 @@ const TaskDetailModal = ({
       <span
         className={`rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
           s.status === 'completed'
-            ? 'bg-emerald-500/15 text-emerald-400'
-            : 'bg-white/[0.06] text-[var(--ink-3)] dark:bg-white/[0.06] bg-slate-500/10'
+            ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+            : 'bg-[var(--chip-bg)] text-[var(--ink-3)]'
         }`}
       >
         {s.status}
@@ -279,17 +281,34 @@ const TaskDetailModal = ({
         </div>
       </div>
 
-      {/* Centered Static Tabular Countdown + Sleek Progress Bar */}
+      {/* Centered Rolling Counter Countdown + SloshGauge */}
       <div className="my-2 flex w-full flex-col items-center">
-        <div
-          className={`tnum font-mono text-[54px] leading-none font-bold tracking-tight ${
-            isBreak ? phaseInfo.textClass : 'text-[var(--ink)]'
-          }`}
-        >
-          {formattedClock}
+        <div className="flex items-center justify-center gap-4">
+          <SloshGauge
+            value={progress}
+            interactive={false}
+            showValue={false}
+            liquidColor={phaseInfo.accent}
+            glassColor={isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.06)'}
+            width={34}
+            height={72}
+            radius={12}
+            ticks={0}
+            ariaLabel={`${phaseInfo.label} progress`}
+          />
+          <div
+            className={`tnum flex items-center font-mono text-[46px] leading-none font-bold tracking-tight ${
+              isBreak ? phaseInfo.textClass : 'text-[var(--ink)]'
+            }`}
+            aria-label={formattedClock}
+          >
+            <Counter value={mins} minDigits={2} fontSize={46} fontWeight={700} textColor="currentColor" gap={0} padding={0} fade={4} />
+            <span className="mx-0.5 opacity-80">:</span>
+            <Counter value={secs} minDigits={2} fontSize={46} fontWeight={700} textColor="currentColor" gap={0} padding={0} fade={4} />
+          </div>
         </div>
 
-        <span className="mt-2.5 font-mono text-[11px] text-[var(--ink-3)] tnum">
+        <span className="mt-3 font-mono text-[11px] text-[var(--ink-3)] tnum">
           {isTimerRunning
             ? `${progress}% · in progress`
             : hasElapsed
@@ -299,7 +318,7 @@ const TaskDetailModal = ({
                 : '25m focus sprint'}
         </span>
 
-        <div className="mt-4 h-1 w-full overflow-hidden rounded-full bg-white/[0.08] dark:bg-white/[0.08] bg-slate-500/15">
+        <div className="mt-4 h-1 w-full overflow-hidden rounded-full bg-[var(--track-bg)]">
           <div
             className="h-full rounded-full"
             style={{ width: `${progress}%`, backgroundColor: phaseInfo.accent }}
@@ -418,7 +437,7 @@ const TaskDetailModal = ({
                   type="button"
                   onClick={() => onEdit(task)}
                   aria-label="Edit task"
-                  className="grid h-8 w-8 place-items-center rounded-lg text-[var(--ink-3)] transition hover:bg-white/[0.06] hover:text-[var(--ink)]"
+                  className="grid h-8 w-8 place-items-center rounded-lg text-[var(--ink-3)] transition hover:bg-[var(--hover-bg)] hover:text-[var(--ink)]"
                 >
                   <HugeiconsIcon icon={Edit02Icon} size={15} strokeWidth={1.9} />
                 </button>
@@ -434,7 +453,7 @@ const TaskDetailModal = ({
                     onClose();
                   }}
                   aria-label="Archive task"
-                  className="grid h-8 w-8 place-items-center rounded-lg text-[var(--ink-3)] transition hover:bg-amber-500/12 hover:text-amber-400"
+                  className="grid h-8 w-8 place-items-center rounded-lg text-[var(--ink-3)] transition hover:bg-amber-500/12 hover:text-amber-500 dark:hover:text-amber-400"
                 >
                   <HugeiconsIcon icon={Archive02Icon} size={15} strokeWidth={1.9} />
                 </button>
@@ -446,7 +465,7 @@ const TaskDetailModal = ({
                 type="button"
                 onClick={onClose}
                 aria-label="Close task details"
-                className="grid h-8 w-8 place-items-center rounded-lg text-[var(--ink-3)] transition hover:bg-white/[0.06] hover:text-[var(--ink)]"
+                className="grid h-8 w-8 place-items-center rounded-lg text-[var(--ink-3)] transition hover:bg-[var(--hover-bg)] hover:text-[var(--ink)]"
               >
                 <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={2} />
               </button>
@@ -515,7 +534,7 @@ const TaskDetailModal = ({
                     {task.tags.map((tag) => (
                       <span
                         key={tag}
-                        className="rounded-md bg-white/[0.05] dark:bg-white/[0.05] bg-slate-500/10 px-2 py-0.5 text-[11px] font-medium text-[var(--ink-2)]"
+                        className="rounded-md bg-[var(--chip-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-2)]"
                       >
                         #{tag}
                       </span>
@@ -558,7 +577,7 @@ const TaskDetailModal = ({
                     </span>
                   </div>
 
-                  <div className="mb-3 h-[3px] w-full overflow-hidden rounded-full bg-white/[0.08] dark:bg-white/[0.08] bg-slate-500/15">
+                  <div className="mb-3 h-[3px] w-full overflow-hidden rounded-full bg-[var(--track-bg)]">
                     <div
                       className={`h-full rounded-full transition-all duration-500 ${
                         subtaskProgress === 100 ? 'bg-emerald-400' : 'bg-[var(--to)]'

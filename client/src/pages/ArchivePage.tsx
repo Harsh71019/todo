@@ -5,6 +5,7 @@ import { useTasks } from '../hooks/useTasks';
 import { useBitPalette } from '../context/ThemeContext';
 import TaskList from '../components/TaskList';
 import TaskDetailModal from '../components/TaskDetailModal';
+import TagFilterBar from '../components/ui/TagFilterBar';
 import BlurText from '../components/bits/BlurText';
 import ShinyText from '../components/bits/ShinyText';
 import SpotlightCard from '../components/bits/SpotlightCard';
@@ -119,42 +120,20 @@ const ArchivePage = () => {
         </div>
       </SpotlightCard>
 
-      {allTags.length > 0 && (
-        <div className="mb-6 flex items-center gap-2 overflow-x-auto pb-1 hide-scrollbar">
-          <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-3)]">
-            Tags
-          </span>
-          <button
-            type="button"
-            onClick={() => setActiveTag('all')}
-            className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition ${
-              activeTag === 'all'
-                ? 'border-[var(--price)] bg-amber-500/15 text-[var(--price)]'
-                : 'border-[var(--line)] bg-[var(--panel)] text-[var(--ink-3)] hover:text-[var(--ink)]'
-            }`}
-          >
-            All
-          </button>
-          {allTags.map((tag) => (
-            <button
-              key={tag}
-              type="button"
-              onClick={() => setActiveTag(tag)}
-              className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition ${
-                activeTag === tag
-                  ? 'border-[var(--price)] bg-amber-500/15 text-[var(--price)]'
-                  : 'border-[var(--line)] bg-[var(--panel)] text-[var(--ink-3)] hover:text-[var(--ink)]'
-              }`}
-            >
-              #{tag}
-            </button>
-          ))}
-        </div>
-      )}
+      <TagFilterBar
+        tags={allTags}
+        activeTag={activeTag}
+        onSelect={setActiveTag}
+        accentColor="var(--price)"
+        layoutId="archive-tag-pill"
+      />
 
       <TaskList
         tasks={tasks}
         loading={loading}
+        emptyVariant="yellow"
+        emptyTitle="Archive is empty"
+        emptyDescription="Tasks you archive to keep out of your active queue will rest safely here."
         onToggle={toggleTask}
         onDelete={removeTask}
         onUnarchive={unarchiveTask}
