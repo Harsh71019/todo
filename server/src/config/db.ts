@@ -1,4 +1,6 @@
 import mongoose from 'mongoose';
+import { logger } from '../lib/logger.js';
+import { sanitizeError } from '../lib/redaction.js';
 
 const connectDB = async (): Promise<void> => {
   try {
@@ -9,9 +11,12 @@ const connectDB = async (): Promise<void> => {
     }
 
     const conn = await mongoose.connect(uri);
-    console.log(`✅ MongoDB Connected: ${conn.connection.host}`);
+    logger.info({ event: 'db.connected', host: conn.connection.host }, 'MongoDB connected');
   } catch (error) {
-    console.error('❌ MongoDB connection error:', error);
+    logger.error(
+      { event: 'db.connection_error', err: sanitizeError(error, { includeStack: true }) },
+      'MongoDB connection error',
+    );
     process.exit(1);
   }
 };

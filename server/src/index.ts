@@ -1,32 +1,30 @@
 import './instrument.js';
-import { fileURLToPath } from 'url';
-import path from 'path';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import type { Server } from 'node:http';
 import { config as dotenvConfig } from 'dotenv';
 import * as Sentry from '@sentry/node';
+import mongoose from 'mongoose';
 
 // Resolve __dirname first so dotenv gets the explicit path to server/.env
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 dotenvConfig({ path: path.join(__dirname, '../.env') });
 
-import express from 'express';
-import helmet from 'helmet';
-import cors from 'cors';
-import cookieParser from 'cookie-parser';
-import mongoose from 'mongoose';
-import rateLimit from 'express-rate-limit';
 import connectDB from './config/db.js';
-import authRoutes from './routes/authRoutes.js';
-import taskRoutes from './routes/taskRoutes.js';
-import statsRoutes from './routes/statsRoutes.js';
-import tagRoutes from './routes/tagRoutes.js';
-import focusRoutes from './routes/focusRoutes.js';
-import subscriptionRoutes from './routes/subscriptionRoutes.js';
-import { errorHandler, notFound } from './middleware/errorHandler.js';
+import { createApp, createMetricsApp } from './app.js';
+import { logger } from './lib/logger.js';
+import { sanitizeError } from './lib/redaction.js';
+import { normalizeMetricsPath } from './routes/metricsRoutes.js';
 
 process.on('uncaughtException', (err) => {
-  console.error('UNCAUGHT EXCEPTION! 💥 Shutting down...');
-  console.error(err.name, err.message, err.stack);
+  logger.fatal(
+    {
+      event: 'process.uncaught_exception',
+      err: sanitizeError(err, { includeStack: true }),
+    },
+    'Uncaught exception, shutting down',
+  );
   Sentry.captureException(err);
   process.exit(1);
 });
@@ -35,119 +33,93 @@ process.on('uncaughtException', (err) => {
 const REQUIRED_ENV = ['JWT_SECRET', 'MONGODB_URI'] as const;
 for (const key of REQUIRED_ENV) {
   if (!process.env[key]) {
-    console.error(`❌ Missing required environment variable: ${key}`);
+    logger.fatal(
+      { event: 'config.missing_env', variable: key },
+      'Missing required environment variable',
+    );
     process.exit(1);
   }
 }
 
-const app = express();
-const PORT = process.env.PORT || 5000;
+const PORT = Number(process.env.PORT || 5000);
+const METRICS_ENABLED = process.env.METRICS_ENABLED !== 'false';
+const METRICS_PATH = normalizeMetricsPath(process.env.METRICS_PATH);
+const METRICS_PORT = process.env.METRICS_PORT ? Number(process.env.METRICS_PORT) : undefined;
+const METRICS_HOST = process.env.METRICS_HOST || '0.0.0.0';
 
-// Required so express-rate-limit uses the real client IP behind nginx
-app.set('trust proxy', 1);
-
-app.use(
-  helmet({
-    // Allow the SPA to load in the same Express origin without CSP blocking
-    contentSecurityPolicy: process.env.NODE_ENV === 'production',
-  }),
-);
-app.use(
-  cors({
-    origin: process.env.CLIENT_URL || 'http://localhost:5173',
-    credentials: true,
-  }),
-);
-
-app.use(express.json({ limit: '10kb' }));
-app.use(cookieParser());
-
-const isDev = process.env.NODE_ENV !== 'production';
-
-const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 200,
-  skip: () => isDev,
-  message: {
-    success: false,
-    error: 'Too many requests from this IP, please try again later.',
-  },
-  standardHeaders: true,
-  legacyHeaders: false,
+const app = createApp({
+  metricsEnabled: METRICS_ENABLED,
+  metricsPath: METRICS_PATH,
+  mountMetricsOnApp: !(METRICS_PORT && Number.isInteger(METRICS_PORT) && METRICS_PORT > 0),
 });
-
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 20,
-  skip: (req) => isDev || req.path === '/me',
-  message: {
-    success: false,
-    error: 'Too many auth attempts, please try again later.',
-  },
-  standardHeaders: true,
-  legacyHeaders: false,
-});
-
-app.use('/api', limiter);
-app.use('/api/auth', authLimiter);
-
-// Routes
-app.get('/api/health', (_req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString() });
-});
-
-app.use('/api/auth', authRoutes);
-app.use('/api/tasks', taskRoutes);
-app.use('/api/stats', statsRoutes);
-app.use('/api/tags', tagRoutes);
-app.use('/api/focus', focusRoutes);
-app.use('/api/subscriptions', subscriptionRoutes);
-
-// Serve React frontend
-const isProduction =
-  __dirname.includes('dist') || __dirname.includes('app.asar');
-const clientDistPath = isProduction
-  ? path.join(__dirname, '../public')
-  : path.join(__dirname, '../../client/dist');
-
-app.use(express.static(clientDistPath));
-
-app.get(/(.*)/, (req, res, next) => {
-  if (req.path.startsWith('/api')) return next();
-  res.sendFile(path.join(clientDistPath, 'index.html'));
-});
-
-// TEMPORARY — remove after confirming errors reach GlitchTip
-app.get('/api/debug-sentry', () => { throw new Error('GlitchTip test error — backend'); });
-
-// Only catch unmatched /api routes — the SPA catch-all above handles everything else
-app.use('/api', notFound);
-Sentry.setupExpressErrorHandler(app);
-app.use(errorHandler);
 
 const start = async () => {
   await connectDB();
+
+  let metricsServer: Server | undefined;
+  if (METRICS_ENABLED && METRICS_PORT && Number.isInteger(METRICS_PORT) && METRICS_PORT > 0) {
+    const metricsApp = createMetricsApp({ metricsPath: METRICS_PATH });
+    metricsServer = metricsApp.listen(METRICS_PORT, METRICS_HOST, () => {
+      logger.info(
+        {
+          event: 'metrics.server_started',
+          host: METRICS_HOST,
+          port: METRICS_PORT,
+          path: METRICS_PATH,
+        },
+        'Internal metrics listener started',
+      );
+    });
+  }
+
   const server = app.listen(PORT, () => {
-    console.log(`🚀 Server running on http://localhost:${PORT}`);
+    logger.info(
+      {
+        event: 'server.started',
+        port: PORT,
+        metricsEnabled: METRICS_ENABLED,
+        metricsPath: METRICS_ENABLED ? METRICS_PATH : undefined,
+      },
+      'Server started',
+    );
   });
 
-  process.on('unhandledRejection', (err: Error) => {
-    console.error('UNHANDLED REJECTION! 💥 Shutting down...');
-    console.error(err.name, err.message);
+  process.on('unhandledRejection', (err: unknown) => {
+    logger.fatal(
+      {
+        event: 'process.unhandled_rejection',
+        err: sanitizeError(err, { includeStack: true }),
+      },
+      'Unhandled promise rejection, shutting down',
+    );
     Sentry.captureException(err);
-    server.close(() => process.exit(1));
+    const closePromise = new Promise<void>((resolve) => {
+      server.close(() => resolve());
+    });
+    const metricsClosePromise = metricsServer
+      ? new Promise<void>((resolve) => {
+          metricsServer.close(() => resolve());
+        })
+      : Promise.resolve();
+
+    Promise.all([closePromise, metricsClosePromise]).finally(() => process.exit(1));
   });
 
-  const shutdown = () => {
-    console.log('👋 Shutting down gracefully...');
+  const shutdown = (signal: string) => {
+    logger.info({ event: 'server.shutdown', signal }, 'Shutting down gracefully');
     server.close(async () => {
+      if (metricsServer) {
+        await new Promise<void>((resolve) => {
+          metricsServer.close(() => resolve());
+        });
+      }
       await mongoose.disconnect();
       process.exit(0);
     });
   };
 
-  process.on('SIGTERM', shutdown);
-  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 };
 
 start();

@@ -9,7 +9,7 @@
     "electron": "electron .",
     "start": "tsx src/index.ts",
     "build": "tsc",
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "tsx --test tests/*.test.ts",
     "compile": "tsc",
     "prepackage": "npm run compile && cp -R ../client/dist ./public",
     "package-mac": "npm run prepackage && electron-builder --mac"
@@ -44,6 +44,8 @@
     "jsonwebtoken": "^9.0.3",
     "mongodb": "^7.2.0",
     "mongoose": "^9.6.1",
+    "pino": "^10.4.0",
+    "prom-client": "^15.1.3",
     "zod": "^4.4.1"
   },
   "devDependencies": {
